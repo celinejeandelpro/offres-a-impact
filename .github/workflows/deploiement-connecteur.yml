@@ -1,0 +1,30 @@
+name: Déploiement du connecteur
+
+on:
+  push:
+    branches: [main, "claude/**"]
+    paths:
+      - "connecteur/**"
+      - ".github/workflows/deploiement-connecteur.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  deploiement:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Tests du connecteur
+        working-directory: connecteur
+        run: node --test
+      - name: Déploiement sur Cloudflare Workers
+        working-directory: connecteur
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: npx --yes wrangler@4 deploy
