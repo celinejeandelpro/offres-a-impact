@@ -6,17 +6,43 @@ Ce dépôt est public et ne contient que du code. Les mots-clés, le registre de
 
 ## État
 
-Étape 1 du cahier des charges : connecteur de test, qui sert un référentiel et deux fiches d'exemple fictives.
+- Étape 1 (validée le 18 décembre 2026) : connecteur de test, qui sert un référentiel et deux fiches d'exemple fictives.
+- Étape 2 (en cours) : chaîne des fiches, lancée à la main tant que la recette n'est pas passée.
+
+## Chaîne des fiches
+
+| Étape | Fichier | Rôle |
+| --- | --- | --- |
+| Référentiel | `referentiel/referentiel.json`, `src/impact/lecture_referentiel.py` | 18 secteurs, types de structure, listes de valeurs fermées |
+| Registre | `src/impact/registre_employeurs.py` | Un verdict par employeur (admis, refusé, doute, cabinet) ; les décisions de Céline priment |
+| Contrôle | `src/impact/controle_employeur.py` | Classe un employeur inconnu ; toute réponse hors référentiel devient un doute |
+| Extraction | `src/impact/extraction_fiche.py` | Une lecture de l'annonce, qui en tire des champs factuels |
+| Validation | `src/impact/validation_fiche.py` | Refuse toute valeur hors des listes du référentiel |
+| Garde-fou | `src/impact/garde_fou_copie.py` | Refuse une fiche qui reprend 12 mots consécutifs de l'annonce |
+| Orchestration | `src/impact/production_fiches.py` | Enchaîne les étapes, tient le plafond d'appels, écrit le bilan |
+| Appel à Claude | `src/impact/appel_claude.py` | API Claude, réponses JSON, compteur d'appels et de jetons |
+
+Le programme lit `data/offres/` du dépôt privé et écrit dans son dossier `data/impact/` : `employeurs.csv`, `a-trancher.csv`, `fiches/fiches_AAAA-MM-JJ.json`, `offres_traitees.csv`, `bilan_dernier_passage.json`. Réglages facultatifs, dans le dépôt privé : `config/impact.yml` (modèle, plafond d'appels, niveaux servis) et `config/employeurs-decides.yml` (listes `admis` et `refuses`).
+
+Résultats possibles pour une offre : `fiche`, `refuse`, `doute`, `hors-niveau`, `invalide`, `copie`, `sans-annonce`. Une offre non traitée faute d'appels est reprise au passage suivant.
 
 ## Structure
 
 ```
 connecteur/                         connecteur « Offres à impact » (Cloudflare Workers)
-├── src/index.js                      outils servis, en lecture seule, sans compte ni journal
-├── test/connecteur.test.mjs          tests (node --test)
-└── wrangler.toml                     réglages du déploiement
+referentiel/referentiel.json        listes de valeurs et définition de l'impact
+src/impact/                         chaîne des fiches (Python)
+tests/                              tests hors ligne (pytest), Claude remplacé par un faux client
 .github/workflows/
-└── deploiement-connecteur.yml      teste puis déploie le connecteur
+├── deploiement-connecteur.yml      teste puis déploie le connecteur
+└── production-fiches.yml           produit les fiches (lancement manuel)
+```
+
+## Lancer en local
+
+```
+pip install -r requirements-dev.txt
+python -m pytest
 ```
 
 ## Secrets attendus (Settings > Secrets and variables > Actions)
@@ -25,4 +51,5 @@ connecteur/                         connecteur « Offres à impact » (Cloudflar
 | --- | --- |
 | `CLOUDFLARE_API_TOKEN` | Déploiement du connecteur |
 | `CLOUDFLARE_ACCOUNT_ID` | Compte Cloudflare cible |
-| `ANTHROPIC_API_KEY` | Lecture des annonces et production des fiches (étape 2) |
+| `ANTHROPIC_API_KEY` | Contrôle des employeurs et production des fiches |
+| `DEPOT_PRIVE_TOKEN` | Lecture et écriture du dépôt privé `veille-offres-emploi` |

@@ -1,0 +1,50 @@
+name: Production des fiches
+
+# Lancement manuel tant que la recette n'est pas passée (cahier des charges, étape 2).
+on:
+  workflow_dispatch:
+    inputs:
+      max_appels:
+        description: "Nombre maximal d'appels à Claude pour ce passage"
+        default: "150"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: production-fiches
+  cancel-in-progress: false
+
+jobs:
+  production:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Dépôt privé (offres collectées, registre, fiches)
+        uses: actions/checkout@v4
+        with:
+          repository: celinejeandelpro/veille-offres-emploi
+          token: ${{ secrets.DEPOT_PRIVE_TOKEN }}
+          path: prive
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install -q -r requirements-dev.txt
+      - name: Tests
+        run: python -m pytest -q
+      - name: Production des fiches
+        env:
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+          MAX_APPELS: ${{ inputs.max_appels }}
+          PYTHONPATH: src
+        run: python -m impact.production_fiches --depot-prive prive --max-appels "$MAX_APPELS"
+      - name: Enregistrement dans le dépôt privé
+        working-directory: prive
+        run: |
+          git config user.name "offres-a-impact"
+          git config user.email "offres-a-impact@users.noreply.github.com"
+          git add data/impact
+          if git diff --cached --quiet; then echo "Rien à enregistrer."; exit 0; fi
+          git commit -q -m "Fiches : passage du $(date -u +%F)"
+          git pull -q --rebase
+          git push -q
