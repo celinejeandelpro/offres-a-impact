@@ -9,6 +9,7 @@ from impact.controle_employeur import controler_employeur
 from impact.garde_fou_copie import champs_copies
 from impact.lecture_referentiel import lire_referentiel
 from impact.production_fiches import produire, REGLAGES_PAR_DEFAUT
+from impact.normalisation_fiche import normaliser_extraction
 from impact.registre_employeurs import RegistreEmployeurs, cle_employeur
 from impact.validation_fiche import valider_extraction
 
@@ -183,3 +184,21 @@ def test_offre_sans_annonce_ecartee_sans_appel(tmp_path):
     d = depot(tmp_path, [offre(1, "Asso Insertion", "")])
     client = FauxClient({"Asso Insertion": ADMIS})
     assert lancer(d, client)["resultats"] == {"sans-annonce": 1} and client.appels == 0
+
+
+def test_normalisation_rattrape_sans_inventer():
+    brut = {**EXTRAIT, "teletravail": "hybride", "resume": "Phrase une. " * 60, "experience_min_ans": 10.0,
+            "labels": ["b-corp", "inconnu"], "salaire": {"min": "70k", "max": None, "devise": "EUR", "periode": "annuel"},
+            "missions": ["a b", "c d", "e f", "g h", "i j", "k l", "m n"], "date_limite": "fin janvier"}
+    propre, corriges = normaliser_extraction(brut, REF)
+    assert valider_extraction(propre, REF) == []
+    assert propre["teletravail"] == "non-precise" and propre["salaire"] is None and propre["date_limite"] is None
+    assert propre["labels"] == ["b-corp"] and len(propre["missions"]) == 5 and len(propre["resume"]) <= 400
+    assert propre["experience_min_ans"] == 10 and "teletravail" in corriges
+
+
+def test_niveau_inconnu_reste_invalide(tmp_path):
+    d = depot(tmp_path, [offre(1, "Asso Insertion")])
+    client = FauxClient({"Asso Insertion": ADMIS}, extrait={**EXTRAIT, "niveau": "cadre dirigeant"})
+    bilan = lancer(d, client)
+    assert bilan["resultats"] == {"invalide": 1} and bilan["champs_invalides"] == {"niveau": 1}

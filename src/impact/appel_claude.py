@@ -40,12 +40,14 @@ class ClientClaude:
         self.appels = 0
         self.jetons_entree = 0
         self.jetons_sortie = 0
+        self.jetons_cache = 0
 
     def _envoyer(self, systeme: str, message: str, max_jetons: int) -> str:
         corps = json.dumps({
             "model": self.modele,
             "max_tokens": max_jetons,
-            "system": systeme,
+            # La consigne est identique d'un appel à l'autre : on demande sa mise en cache.
+            "system": [{"type": "text", "text": systeme, "cache_control": {"type": "ephemeral"}}],
             "messages": [{"role": "user", "content": message}],
         }).encode("utf-8")
         requete = urllib.request.Request(URL_API, data=corps, method="POST", headers={
@@ -71,6 +73,8 @@ class ClientClaude:
         usage = donnees.get("usage", {})
         self.jetons_entree += usage.get("input_tokens", 0)
         self.jetons_sortie += usage.get("output_tokens", 0)
+        self.jetons_entree += usage.get("cache_creation_input_tokens", 0) or 0
+        self.jetons_cache += usage.get("cache_read_input_tokens", 0) or 0
         return "".join(b.get("text", "") for b in donnees.get("content", []) if b.get("type") == "text")
 
     def demander_json(self, systeme: str, message: str, max_jetons: int = 1200) -> dict:
