@@ -44,7 +44,7 @@ class ClientClaude:
         self.jetons_cache = 0
         self.fins: Counter = Counter()  # motifs de fin de réponse (end_turn, tool_use, max_tokens…)
 
-    def _envoyer(self, systeme: str, message: str, max_jetons: int) -> dict:
+    def _envoyer(self, systeme: str, message: str, max_jetons: int, schema: dict | None) -> dict:
         corps = json.dumps({
             "model": self.modele,
             "max_tokens": max_jetons,
@@ -55,7 +55,7 @@ class ClientClaude:
             "tools": [{
                 "name": "repondre",
                 "description": "Enregistre la réponse sous forme d'objet JSON.",
-                "input_schema": {"type": "object", "additionalProperties": True},
+                "input_schema": schema or {"type": "object", "additionalProperties": True},
             }],
             "tool_choice": {"type": "tool", "name": "repondre"},
         }).encode("utf-8")
@@ -93,7 +93,7 @@ class ClientClaude:
         texte = "".join(b.get("text", "") for b in donnees.get("content", []) if b.get("type") == "text")
         return extraire_json(texte)
 
-    def demander_json(self, systeme: str, message: str, max_jetons: int = 1200) -> dict:
+    def demander_json(self, systeme: str, message: str, max_jetons: int = 1200, schema: dict | None = None) -> dict:
         """Un appel compté ; une seconde tentative, comptée aussi, si la réponse est illisible."""
         derniere = None
         for _ in range(2):
@@ -101,7 +101,7 @@ class ClientClaude:
                 raise PlafondAtteint()
             self.appels += 1
             try:
-                return self._envoyer(systeme, message, max_jetons)
+                return self._envoyer(systeme, message, max_jetons, schema)
             except ReponseIllisible as erreur:
                 derniere = erreur
             finally:

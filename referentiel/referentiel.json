@@ -34,7 +34,7 @@
     "Recherche, science, technologie ou entrepreneuriat sans rattachement clair à l'un des secteurs."
   ],
   "types_structure": ["association", "fondation", "cooperative", "mutuelle", "entreprise", "etablissement-public-ou-collectivite", "organisation-internationale"],
-  "labels": ["b-corp", "societe-a-mission", "esus", "autre"],
+  "labels": ["b-corp", "societe-a-mission", "esus"],
   "tailles": ["moins-de-10", "10-a-49", "50-a-249", "250-a-999", "1000-et-plus", "non-precise"],
   "familles_poste": ["direction-generale", "direction-etablissement-ou-site", "operations-administration", "strategie-transformation", "finance", "ressources-humaines", "programmes-services", "plaidoyer-mobilisation", "partenariats-levee-de-fonds", "communication-marketing", "numerique-donnees", "environnement-rse", "recherche-expertise", "juridique", "autre"],
   "niveaux": ["direction", "management", "confirme", "junior", "stage-ou-alternance"],

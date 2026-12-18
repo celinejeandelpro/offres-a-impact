@@ -39,7 +39,7 @@ class FauxClient:
         self.verdicts, self.max_appels, self.extrait = verdicts, max_appels, extrait
         self.appels = self.jetons_entree = self.jetons_sortie = 0
 
-    def demander_json(self, systeme, message, max_jetons=0):
+    def demander_json(self, systeme, message, max_jetons=0, schema=None):
         if self.appels >= self.max_appels:
             raise PlafondAtteint()
         self.appels += 1
@@ -188,7 +188,7 @@ def test_offre_sans_annonce_ecartee_sans_appel(tmp_path):
 
 def test_normalisation_rattrape_sans_inventer():
     brut = {**EXTRAIT, "teletravail": "hybride", "resume": "Phrase une. " * 60, "experience_min_ans": 10.0,
-            "labels": ["b-corp", "inconnu"], "salaire": {"min": "70k", "max": None, "devise": "EUR", "periode": "annuel"},
+            "labels": ["b-corp", "autre"], "salaire": {"min": "70k", "max": None, "devise": "EUR", "periode": "annuel"},
             "missions": ["a b", "c d", "e f", "g h", "i j", "k l", "m n"], "date_limite": "fin janvier"}
     propre, corriges = normaliser_extraction(brut, REF)
     assert valider_extraction(propre, REF) == []
@@ -202,3 +202,19 @@ def test_niveau_inconnu_reste_invalide(tmp_path):
     client = FauxClient({"Asso Insertion": ADMIS}, extrait={**EXTRAIT, "niveau": "cadre dirigeant"})
     bilan = lancer(d, client)
     assert bilan["resultats"] == {"invalide": 1} and bilan["champs_invalides"] == {"niveau": 1}
+
+
+def test_client_decrit_sans_son_nom_reste_en_doute(tmp_path):
+    anonyme = {**ADMIS, "est_cabinet": True, "employeur_final": "Un bailleur social"}
+    d = depot(tmp_path, [offre(1, "Cabinet A")])
+    assert lancer(d, FauxClient({"Cabinet A": anonyme}))["resultats"] == {"doute": 1}
+
+
+def test_schemas_reprennent_les_listes_du_referentiel():
+    from impact.controle_employeur import schema_controle
+    from impact.extraction_fiche import schema_extraction
+    assert schema_controle(REF)["properties"]["verdict"]["enum"] == ["admis", "refuse", "doute"]
+    assert len(schema_controle(REF)["properties"]["secteur"]["enum"]) == 19
+    extraction = schema_extraction(REF)
+    assert extraction["properties"]["niveau"]["enum"] == REF["niveaux"]
+    assert set(extraction["required"]) == set(extraction["properties"])

@@ -113,6 +113,8 @@ def construire_fiche(offre, extrait, ligne, employeur, version) -> dict:
         "type_structure": ligne["type_structure"],
     }
     fiche.update(extrait)
+    if fiche.get("secteur_secondaire") == fiche["secteur"]:
+        fiche["secteur_secondaire"] = None
     return fiche
 
 
