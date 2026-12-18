@@ -103,7 +103,8 @@ export function traiterMessage(message) {
       return reponse({
         protocolVersion: message.params?.protocolVersion || PROTOCOLE_PAR_DEFAUT,
         capabilities: { tools: {} },
-        serverInfo: { name: "offres-a-impact", version: VERSION_CONNECTEUR },
+        // Ce nom est proposé à l'ajout du connecteur ; l'application le désigne par ce nom exact.
+        serverInfo: { name: "Offres à impact", title: "Offres à impact", version: VERSION_CONNECTEUR },
       });
     case "ping":
       return reponse({});
