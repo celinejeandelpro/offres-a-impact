@@ -1,0 +1,9 @@
+# Connecteur « Offres à impact » (Cloudflare Workers).
+name = "offres-a-impact"
+main = "src/index.js"
+compatibility_date = "2026-12-01"
+workers_dev = true
+
+# Sans journal : aucune requête n'est enregistrée.
+[observability]
+enabled = false

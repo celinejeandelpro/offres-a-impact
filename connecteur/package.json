@@ -1,0 +1,6 @@
+{
+  "name": "connecteur-offres-a-impact",
+  "private": true,
+  "type": "module",
+  "scripts": { "test": "node --test" }
+}
