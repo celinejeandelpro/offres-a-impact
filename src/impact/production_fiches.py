@@ -172,15 +172,19 @@ def produire(depot: Path, client, referentiel: dict, reglages: dict, aujourd_hui
     compteurs: Counter = Counter()
     fiches: list[dict] = []
     nouvelles: list[dict] = []
+    ignorees = 0
     for offre in a_traiter:
         try:
             resultat, fiche = traiter_offre(client, referentiel, registre, reglages, offre)
         except PlafondAtteint:
-            compteurs["reportees"] = len(a_traiter) - len(nouvelles)
+            compteurs["reportees"] = len(a_traiter) - len(nouvelles) - ignorees
             break
         except ReponseIllisible:
+            # Panne de lecture, pas un jugement : l'offre n'est pas marquée, elle sera reprise.
             DIAGNOSTIC["reponses_illisibles"] += 1
-            resultat, fiche = "invalide", None
+            compteurs["illisible"] += 1
+            ignorees += 1
+            continue
         compteurs[resultat] += 1
         nouvelles.append({"id": identifiant_offre(offre), "date": aujourd_hui, "resultat": resultat})
         if fiche:
@@ -218,6 +222,7 @@ def produire(depot: Path, client, referentiel: dict, reglages: dict, aujourd_hui
         "champs_corriges": dict(DIAGNOSTIC["champs_corriges"]),
         "champs_invalides": dict(DIAGNOSTIC["champs_invalides"]),
         "reponses_illisibles": DIAGNOSTIC["reponses_illisibles"],
+        "fins_de_reponse": dict(getattr(client, "fins", {})),
     }
     with open(dossier / "bilan_dernier_passage.json", "w", encoding="utf-8") as fichier:
         json.dump(bilan, fichier, ensure_ascii=False, indent=1)

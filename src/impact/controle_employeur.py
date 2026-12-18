@@ -35,7 +35,7 @@ Règles :
   juge CE client ; s'il n'est pas nommé, employeur_final vaut null et le verdict est « doute ».
 - N'invente rien : appuie-toi sur l'annonce et sur ce que tu sais de façon certaine de l'employeur.
 
-Réponds uniquement par un objet JSON :
+Réponds avec l'outil « repondre », en lui passant cet objet :
 {{"est_cabinet": true|false, "employeur_final": "nom"|null,
   "verdict": "admis"|"refuse"|"doute",
   "secteur": un code de secteur ou null,
@@ -54,7 +54,7 @@ def message_controle(offre: dict) -> str:
 
 def controler_employeur(client, referentiel: dict, offre: dict) -> dict:
     """Renvoie un verdict normalisé ; toute réponse hors référentiel devient un doute."""
-    reponse = client.demander_json(consigne_controle(referentiel), message_controle(offre), 400)
+    reponse = client.demander_json(consigne_controle(referentiel), message_controle(offre), 700)
     verdict = reponse.get("verdict")
     secteur = reponse.get("secteur")
     type_structure = reponse.get("type_structure")

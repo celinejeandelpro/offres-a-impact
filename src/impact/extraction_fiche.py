@@ -21,7 +21,7 @@ Règles :
   tenu depuis la France.
 - « salaire » vaut null si l'annonce ne donne aucun montant.
 
-Réponds uniquement par un objet JSON, avec exactement ces champs :
+Réponds avec l'outil « repondre », en lui passant un objet qui a exactement ces champs :
 {{"famille_poste": {liste('familles_poste')},
   "niveau": {liste('niveaux')},
   "rattachement": {liste('rattachements')},
@@ -60,5 +60,5 @@ def message_extraction(offre: dict, employeur: str) -> str:
 
 def extraire_fiche(client, referentiel: dict, offre: dict, employeur: str) -> dict:
     return client.demander_json(
-        consigne_extraction(referentiel), message_extraction(offre, employeur), 1500
+        consigne_extraction(referentiel), message_extraction(offre, employeur), 2000
     )
