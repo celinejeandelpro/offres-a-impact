@@ -6,6 +6,7 @@ import os
 import time
 import urllib.error
 import urllib.request
+from collections import Counter
 
 URL_API = "https://api.anthropic.com/v1/messages"
 
@@ -40,13 +41,23 @@ class ClientClaude:
         self.appels = 0
         self.jetons_entree = 0
         self.jetons_sortie = 0
+        self.jetons_cache = 0
+        self.fins: Counter = Counter()  # motifs de fin de réponse (end_turn, tool_use, max_tokens…)
 
-    def _envoyer(self, systeme: str, message: str, max_jetons: int) -> str:
+    def _envoyer(self, systeme: str, message: str, max_jetons: int, schema: dict | None) -> dict:
         corps = json.dumps({
             "model": self.modele,
             "max_tokens": max_jetons,
-            "system": systeme,
+            # La consigne est identique d'un appel à l'autre : on demande sa mise en cache.
+            "system": [{"type": "text", "text": systeme, "cache_control": {"type": "ephemeral"}}],
             "messages": [{"role": "user", "content": message}],
+            # Réponse imposée sous forme d'appel d'outil : l'API renvoie un objet, pas du texte à analyser.
+            "tools": [{
+                "name": "repondre",
+                "description": "Enregistre la réponse sous forme d'objet JSON.",
+                "input_schema": schema or {"type": "object", "additionalProperties": True},
+            }],
+            "tool_choice": {"type": "tool", "name": "repondre"},
         }).encode("utf-8")
         requete = urllib.request.Request(URL_API, data=corps, method="POST", headers={
             "content-type": "application/json",
@@ -71,19 +82,28 @@ class ClientClaude:
         usage = donnees.get("usage", {})
         self.jetons_entree += usage.get("input_tokens", 0)
         self.jetons_sortie += usage.get("output_tokens", 0)
-        return "".join(b.get("text", "") for b in donnees.get("content", []) if b.get("type") == "text")
+        self.jetons_entree += usage.get("cache_creation_input_tokens", 0) or 0
+        self.jetons_cache += usage.get("cache_read_input_tokens", 0) or 0
+        self.fins[donnees.get("stop_reason") or "inconnue"] += 1
+        for bloc in donnees.get("content", []):
+            if bloc.get("type") == "tool_use" and isinstance(bloc.get("input"), dict):
+                if donnees.get("stop_reason") == "max_tokens":
+                    raise ReponseIllisible("réponse tronquée")
+                return bloc["input"]
+        texte = "".join(b.get("text", "") for b in donnees.get("content", []) if b.get("type") == "text")
+        return extraire_json(texte)
 
-    def demander_json(self, systeme: str, message: str, max_jetons: int = 1200) -> dict:
+    def demander_json(self, systeme: str, message: str, max_jetons: int = 1200, schema: dict | None = None) -> dict:
         """Un appel compté ; une seconde tentative, comptée aussi, si la réponse est illisible."""
         derniere = None
         for _ in range(2):
             if self.appels >= self.max_appels:
                 raise PlafondAtteint()
             self.appels += 1
-            texte = self._envoyer(systeme, message, max_jetons)
-            time.sleep(self.pause)
             try:
-                return extraire_json(texte)
+                return self._envoyer(systeme, message, max_jetons, schema)
             except ReponseIllisible as erreur:
                 derniere = erreur
+            finally:
+                time.sleep(self.pause)
         raise derniere
