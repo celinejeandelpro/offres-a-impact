@@ -51,6 +51,10 @@ Règles :
   est « admis » dans le secteur citoyennete-service-public, sauf si un autre secteur le décrit
   mieux (un hôpital public : sante-handicap-grand-age) et sauf activité de la liste « jamais admis ».
 - Une association ou une fondation est « admis » dans le secteur de son activité principale.
+- Une entreprise à but lucratif n'est « admis » que si son engagement est vérifiable : agrément
+  ESUS, société à mission ou B Corp cités dans l'annonce ou connus de toi de façon certaine, ou
+  statut d'intérêt général fixé par la loi. Sinon elle est « refuse », même si son activité
+  relève d'un secteur (clinique privée, laboratoire, soutien scolaire, services énergétiques).
 - « doute » si tu hésites réellement ou si l'annonce ne permet pas de savoir qui est l'employeur.
 - Si l'annonceur est un cabinet de recrutement, un cabinet de conseil ou un site d'emploi qui
   recrute pour un client, est_cabinet vaut true. Si le client est désigné par son NOM,
