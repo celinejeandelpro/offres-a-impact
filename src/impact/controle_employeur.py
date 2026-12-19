@@ -53,7 +53,8 @@ Règles :
   Un poste RSE dans une entreprise classique est « refuse ».
 - Un ministère, une collectivité, un établissement public ou une organisation internationale
   est « admis » dans le secteur citoyennete-service-public, sauf si un autre secteur le décrit
-  mieux (un hôpital public : sante-handicap-grand-age) et sauf activité de la liste « jamais admis ».
+  mieux (un hôpital public : sante-handicap-grand-age). Le service public culturel (musée,
+  bibliothèque publics) est admis. La défense et les armées sont « refuse ».
 - Une association ou une fondation est « admis » dans le secteur de son activité principale.
 - Une organisation à but non lucratif étrangère (ONG, « nonprofit », « charity », institut de
   recherche ou groupe de réflexion sans but lucratif) compte comme une association, même si tu
@@ -107,6 +108,8 @@ def controler_employeur(client, referentiel: dict, offre: dict) -> dict:
         or type_structure not in referentiel["types_structure"]
     ):
         verdict, motif = "doute", "Admis sans secteur ou type de structure valide"
+    if verdict == "admis" and type_structure == "entreprise" and secteur == "citoyennete-service-public":
+        verdict, motif = "refuse", "Entreprise classée en service public : hors secteur"
     final = reponse.get("employeur_final")
     if isinstance(final, str) and _SANS_NOM.match(final.strip()):
         final = None  # « un bailleur social », « notre client » : le client n'est pas nommé
