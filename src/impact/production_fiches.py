@@ -1,6 +1,7 @@
 """Chef d'orchestre : offres collectées -> contrôle de l'employeur -> fiches publiables.
 
-Lit data/offres/ du dépôt privé, écrit dans data/impact/ du même dépôt.
+Lit les offres de la collecte publique (data/impact/collecte/offres/ du dépôt privé, écrites par
+le flux « Collecte des offres » de ce dépôt), écrit dans data/impact/ du même dépôt privé.
 Les journaux n'affichent que des compteurs : ce programme tourne dans un dépôt public.
 
     python -m impact.production_fiches --depot-prive CHEMIN [--max-appels N]
@@ -48,10 +49,14 @@ def lire_reglages(depot: Path) -> dict:
     return reglages
 
 
+# Offres de la collecte publique, dans le dépôt privé. La collecte personnelle (data/offres/) n'est pas lue.
+DOSSIER_OFFRES = Path("data") / "impact" / "collecte" / "offres"
+
+
 def lire_offres(depot: Path) -> list[dict]:
     """Toutes les offres collectées, de la plus ancienne à la plus récente, sans doublon de lien."""
     offres, vus = [], set()
-    for chemin in sorted((depot / "data" / "offres").glob("offres_*.json")):
+    for chemin in sorted((depot / DOSSIER_OFFRES).glob("offres_*.json")):
         with open(chemin, encoding="utf-8") as fichier:
             contenu = json.load(fichier)
         for offre in contenu if isinstance(contenu, list) else contenu.get("offres", []):

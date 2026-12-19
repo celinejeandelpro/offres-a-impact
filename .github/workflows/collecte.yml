@@ -1,0 +1,130 @@
+name: Collecte des offres
+
+# Collecte publique de « Offres à impact » : tous les postes de direction, France entière.
+# Indépendante de toute autre collecte : elle a ses propres mots-clés (config/mots-recherches.yml),
+# ses propres réglages (config/sources.yml) et son propre dossier de données.
+#
+# Les offres collectées ne sont jamais écrites dans ce dépôt public : elles vont dans le dépôt
+# privé, sous data/impact/collecte/. Ce journal est public : il ne montre que des compteurs.
+#
+# Cinq passages par jour (heures UTC, donc une heure plus tard à Paris en hiver, deux en été) :
+#   - 5 h 30 : toutes les sources sauf LinkedIn ;
+#   - 4 h, 7 h, 10 h, 13 h : LinkedIn, un quart des mots-clés à chaque passage (au-delà d'un
+#     certain volume par passage, LinkedIn refuse les recherches).
+# La production des fiches (production-fiches.yml) passe ensuite, à 14 h 30.
+on:
+  schedule:
+    - cron: "30 5 * * *"
+    - cron: "0 4 * * *"
+    - cron: "0 7 * * *"
+    - cron: "0 10 * * *"
+    - cron: "0 13 * * *"
+  workflow_dispatch:
+    inputs:
+      passage:
+        description: "Passage à lancer"
+        required: true
+        default: "autres-sources"
+        type: choice
+        options: ["autres-sources", "linkedin-1", "linkedin-2", "linkedin-3", "linkedin-4"]
+
+permissions:
+  contents: read
+
+# Jamais deux collectes en même temps : elles écrivent les mêmes fichiers d'état.
+concurrency:
+  group: collecte
+  cancel-in-progress: false
+
+env:
+  PYTHONPATH: src
+  VEILLE_DONNEES: prive/data/impact/collecte
+
+jobs:
+  collecte:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - name: Passage
+        id: passage
+        env:
+          DECLENCHEUR: ${{ github.event_name }}
+          CRENEAU: ${{ github.event.schedule }}
+          CHOIX: ${{ inputs.passage }}
+          FT_PRESENT: ${{ secrets.FT_CLIENT_ID != '' && secrets.FT_CLIENT_SECRET != '' }}
+        run: |
+          if [ "$DECLENCHEUR" = "schedule" ]; then
+            case "$CRENEAU" in
+              "30 5 * * *") CHOIX=autres-sources ;;
+              "0 4 * * *")  CHOIX=linkedin-1 ;;
+              "0 7 * * *")  CHOIX=linkedin-2 ;;
+              "0 10 * * *") CHOIX=linkedin-3 ;;
+              "0 13 * * *") CHOIX=linkedin-4 ;;
+            esac
+          fi
+          case "$CHOIX" in
+            linkedin-[1-4])
+              echo "VEILLE_SOURCES=linkedin" >> "$GITHUB_ENV"
+              echo "VEILLE_LOT=${CHOIX#linkedin-}/4" >> "$GITHUB_ENV"
+              echo "navigateur=non" >> "$GITHUB_OUTPUT" ;;
+            autres-sources)
+              EXCLUES=linkedin
+              if [ "$FT_PRESENT" != "true" ]; then
+                EXCLUES="$EXCLUES,france_travail"
+                echo "::warning title=France Travail non interrogée::Identifiants absents des secrets de ce dépôt."
+              fi
+              echo "VEILLE_SOURCES_EXCLUES=$EXCLUES" >> "$GITHUB_ENV"
+              echo "navigateur=oui" >> "$GITHUB_OUTPUT" ;;
+            *) echo "Passage inconnu : $CHOIX"; exit 1 ;;
+          esac
+          echo "nom=$CHOIX" >> "$GITHUB_OUTPUT"
+          echo "Passage : $CHOIX"
+      - uses: actions/checkout@v4
+      - name: Dépôt privé (dossier des offres collectées)
+        uses: actions/checkout@v4
+        with:
+          repository: celinejeandelpro/veille-offres-emploi
+          token: ${{ secrets.DEPOT_PRIVE_TOKEN }}
+          path: prive
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install -q -r requirements-collecte.txt
+      - name: Navigateur sans affichage
+        if: steps.passage.outputs.navigateur == 'oui'
+        run: python -m playwright install --with-deps chromium > /dev/null
+      - name: Collecte
+        id: collecte
+        env:
+          FT_CLIENT_ID: ${{ secrets.FT_CLIENT_ID }}
+          FT_CLIENT_SECRET: ${{ secrets.FT_CLIENT_SECRET }}
+        run: |
+          mkdir -p "$VEILLE_DONNEES"
+          python -m veille.collecte_quotidienne
+      - name: Retrait des offres déjà fermées
+        id: verification
+        if: steps.collecte.outputs.out_file != ''
+        continue-on-error: true
+        env:
+          FT_CLIENT_ID: ${{ secrets.FT_CLIENT_ID }}
+          FT_CLIENT_SECRET: ${{ secrets.FT_CLIENT_SECRET }}
+        run: python -m veille.exclusion_offres_fermees --fichier "${{ steps.collecte.outputs.out_file }}"
+      - name: Enregistrement dans le dépôt privé
+        if: always() && steps.collecte.outcome != 'skipped'
+        working-directory: prive
+        env:
+          NOM: ${{ steps.passage.outputs.nom }}
+          NOMBRE: ${{ steps.verification.outputs.count || steps.collecte.outputs.count }}
+        run: |
+          git config user.name "offres-a-impact"
+          git config user.email "offres-a-impact@users.noreply.github.com"
+          git add data/impact/collecte
+          if git diff --cached --quiet; then echo "Rien à enregistrer."; exit 0; fi
+          git commit -q -m "Collecte publique : $NOM du $(date -u +%F), ${NOMBRE:-0} offres"
+          git pull -q --rebase
+          git push -q
+      - name: Sources à signaler
+        if: steps.collecte.outputs.alert_sources != ''
+        run: |
+          echo "::error::Sources à signaler : ${{ steps.collecte.outputs.alert_sources }}"
+          exit 1

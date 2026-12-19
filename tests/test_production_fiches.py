@@ -65,8 +65,8 @@ def offre(n, annonceur, description=ANNONCE):
 
 
 def depot(tmp_path, offres, decisions=None):
-    (tmp_path / "data" / "offres").mkdir(parents=True)
-    (tmp_path / "data" / "offres" / "offres_2026-12-01.json").write_text(json.dumps(offres), encoding="utf-8")
+    (tmp_path / "data" / "impact" / "collecte" / "offres").mkdir(parents=True)
+    (tmp_path / "data" / "impact" / "collecte" / "offres" / "offres_2026-12-01.json").write_text(json.dumps(offres), encoding="utf-8")
     if decisions:
         (tmp_path / "config").mkdir()
         (tmp_path / "config" / "employeurs-decides.yml").write_text(decisions, encoding="utf-8")

@@ -1,0 +1,17 @@
+# Pré-tri sur l'intitulé de la collecte publique : offres écartées dès la collecte (lu par veille/lecture_config.py).
+# Seul le niveau de poste est filtré ici : l'outil public sert tous les postes de direction,
+# quelle que soit la fonction. Aucune exclusion par métier.
+
+motifs_titre:
+  - '(?<!early[- ])(?<!late[- ])\bstages?\b'
+  - '\bstagiaires?\b'
+  - '\bintern(ship)?s?\b'
+  - '\balternan(ce|t|te|ts|tes)\b'
+  - '\bapprenti(e|s|es|ssage)?\b'
+  - '\bwork[- ]study\b'
+  - '\bjunior\b'
+  - '\bassistant(e|s|es)?\b'
+
+expressions: []
+
+exclure_consultants: false

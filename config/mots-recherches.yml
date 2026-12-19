@@ -1,0 +1,214 @@
+# Mots-clés de recherche de la collecte publique « Offres à impact » (lus par veille/lecture_config.py).
+# Périmètre : tous les postes de direction ou de niveau « C », toutes fonctions.
+#
+# Un mot-clé par ligne : `terme` est envoyé tel quel aux moteurs de recherche ; `langue` vaut `fr`
+# (envoyé aussi à France Travail, API francophone) ou `en`. Les mêmes termes servent de filtre de
+# titre : une offre n'est gardée que si son intitulé contient tous les mots d'un terme. Les termes
+# généraux de la fin (« directeur », « director », « chief »…) font donc passer tout intitulé de
+# direction ramené par une recherche, même si sa fonction précise n'est pas dans la liste.
+#
+# Les moteurs ignorent en général les mots vides, les accents et le pluriel, mais n'unifient ni le
+# masculin et le féminin ni les acronymes : d'où les doublons apparents.
+
+recherches:
+  # --- Direction générale ---
+  - {terme: "directeur général", langue: fr}
+  - {terme: "directrice générale", langue: fr}
+  - {terme: "DG", langue: fr}
+  - {terme: "directeur général adjoint", langue: fr}
+  - {terme: "directrice générale adjointe", langue: fr}
+  - {terme: "DGA", langue: fr}
+  - {terme: "directeur général délégué", langue: fr}
+  - {terme: "directrice générale déléguée", langue: fr}
+  - {terme: "délégué général", langue: fr}
+  - {terme: "déléguée générale", langue: fr}
+  - {terme: "secrétaire général", langue: fr}
+  - {terme: "secrétaire générale", langue: fr}
+  - {terme: "directeur exécutif", langue: fr}
+  - {terme: "directrice exécutive", langue: fr}
+  - {terme: "directeur association", langue: fr}
+  - {terme: "directrice association", langue: fr}
+  - {terme: "directeur cabinet", langue: fr}
+  - {terme: "directrice cabinet", langue: fr}
+  - {terme: "directeur pays", langue: fr}
+  - {terme: "directrice pays", langue: fr}
+  - {terme: "CEO", langue: en}
+  - {terme: "chief executive officer", langue: en}
+  - {terme: "managing director", langue: en}
+  - {terme: "general manager", langue: en}
+  - {terme: "executive director", langue: en}
+  - {terme: "country director", langue: en}
+  - {terme: "chief of staff", langue: en}
+
+  # --- Établissement, site, territoire ---
+  - {terme: "directeur établissement", langue: fr}
+  - {terme: "directrice établissement", langue: fr}
+  - {terme: "directeur pôle", langue: fr}
+  - {terme: "directrice pôle", langue: fr}
+  - {terme: "directeur site", langue: fr}
+  - {terme: "directrice site", langue: fr}
+  - {terme: "directeur régional", langue: fr}
+  - {terme: "directrice régionale", langue: fr}
+  - {terme: "directeur territorial", langue: fr}
+  - {terme: "directrice territoriale", langue: fr}
+  - {terme: "directeur centre", langue: fr}
+  - {terme: "directrice centre", langue: fr}
+  - {terme: "regional director", langue: en}
+  - {terme: "site director", langue: en}
+
+  # --- Opérations ---
+  - {terme: "directeur opérations", langue: fr}
+  - {terme: "directrice opérations", langue: fr}
+  - {terme: "directeur exploitation", langue: fr}
+  - {terme: "directrice exploitation", langue: fr}
+  - {terme: "directeur services", langue: fr}
+  - {terme: "directrice services", langue: fr}
+  - {terme: "COO", langue: en}
+  - {terme: "chief operating officer", langue: en}
+  - {terme: "operations director", langue: en}
+  - {terme: "head operations", langue: en}
+  - {terme: "VP operations", langue: en}
+
+  # --- Stratégie, transformation, développement ---
+  - {terme: "directeur stratégie", langue: fr}
+  - {terme: "directrice stratégie", langue: fr}
+  - {terme: "directeur transformation", langue: fr}
+  - {terme: "directrice transformation", langue: fr}
+  - {terme: "directeur développement", langue: fr}
+  - {terme: "directrice développement", langue: fr}
+  - {terme: "directeur innovation", langue: fr}
+  - {terme: "directrice innovation", langue: fr}
+  - {terme: "chief strategy officer", langue: en}
+  - {terme: "strategy director", langue: en}
+  - {terme: "head strategy", langue: en}
+  - {terme: "chief transformation officer", langue: en}
+  - {terme: "transformation director", langue: en}
+
+  # --- Finance ---
+  - {terme: "directeur financier", langue: fr}
+  - {terme: "directrice financière", langue: fr}
+  - {terme: "directeur administratif financier", langue: fr}
+  - {terme: "directrice administrative financière", langue: fr}
+  - {terme: "DAF", langue: fr}
+  - {terme: "CFO", langue: en}
+  - {terme: "chief financial officer", langue: en}
+  - {terme: "finance director", langue: en}
+  - {terme: "head finance", langue: en}
+
+  # --- Ressources humaines ---
+  - {terme: "directeur ressources humaines", langue: fr}
+  - {terme: "directrice ressources humaines", langue: fr}
+  - {terme: "DRH", langue: fr}
+  - {terme: "CHRO", langue: en}
+  - {terme: "chief people officer", langue: en}
+  - {terme: "HR director", langue: en}
+  - {terme: "people director", langue: en}
+  - {terme: "head people", langue: en}
+
+  # --- Juridique ---
+  - {terme: "directeur juridique", langue: fr}
+  - {terme: "directrice juridique", langue: fr}
+  - {terme: "general counsel", langue: en}
+  - {terme: "legal director", langue: en}
+  - {terme: "chief legal officer", langue: en}
+
+  # --- Programmes et plaidoyer ---
+  - {terme: "directeur programmes", langue: fr}
+  - {terme: "directrice programmes", langue: fr}
+  - {terme: "directeur plaidoyer", langue: fr}
+  - {terme: "directrice plaidoyer", langue: fr}
+  - {terme: "directeur missions", langue: fr}
+  - {terme: "directrice missions", langue: fr}
+  - {terme: "program director", langue: en}
+  - {terme: "programme director", langue: en}
+  - {terme: "advocacy director", langue: en}
+  - {terme: "head programmes", langue: en}
+  - {terme: "policy director", langue: en}
+
+  # --- Partenariats et levée de fonds ---
+  - {terme: "directeur partenariats", langue: fr}
+  - {terme: "directrice partenariats", langue: fr}
+  - {terme: "directeur collecte", langue: fr}
+  - {terme: "directrice collecte", langue: fr}
+  - {terme: "directeur mécénat", langue: fr}
+  - {terme: "directrice mécénat", langue: fr}
+  - {terme: "fundraising director", langue: en}
+  - {terme: "development director", langue: en}
+  - {terme: "partnerships director", langue: en}
+  - {terme: "head fundraising", langue: en}
+
+  # --- Communication, marketing, commercial ---
+  - {terme: "directeur communication", langue: fr}
+  - {terme: "directrice communication", langue: fr}
+  - {terme: "directeur marketing", langue: fr}
+  - {terme: "directrice marketing", langue: fr}
+  - {terme: "directeur commercial", langue: fr}
+  - {terme: "directrice commerciale", langue: fr}
+  - {terme: "CMO", langue: en}
+  - {terme: "chief marketing officer", langue: en}
+  - {terme: "communications director", langue: en}
+  - {terme: "marketing director", langue: en}
+  - {terme: "chief commercial officer", langue: en}
+  - {terme: "chief revenue officer", langue: en}
+
+  # --- Numérique, technique, données ---
+  - {terme: "directeur systèmes information", langue: fr}
+  - {terme: "directrice systèmes information", langue: fr}
+  - {terme: "DSI", langue: fr}
+  - {terme: "directeur technique", langue: fr}
+  - {terme: "directrice technique", langue: fr}
+  - {terme: "directeur numérique", langue: fr}
+  - {terme: "directrice numérique", langue: fr}
+  - {terme: "directeur produit", langue: fr}
+  - {terme: "directrice produit", langue: fr}
+  - {terme: "CTO", langue: en}
+  - {terme: "chief technology officer", langue: en}
+  - {terme: "CIO", langue: en}
+  - {terme: "chief information officer", langue: en}
+  - {terme: "chief data officer", langue: en}
+  - {terme: "chief digital officer", langue: en}
+  - {terme: "chief product officer", langue: en}
+  - {terme: "head product", langue: en}
+  - {terme: "VP engineering", langue: en}
+
+  # --- Environnement, RSE, impact ---
+  - {terme: "directeur RSE", langue: fr}
+  - {terme: "directrice RSE", langue: fr}
+  - {terme: "directeur développement durable", langue: fr}
+  - {terme: "directrice développement durable", langue: fr}
+  - {terme: "directeur impact", langue: fr}
+  - {terme: "directrice impact", langue: fr}
+  - {terme: "directeur transition écologique", langue: fr}
+  - {terme: "directrice transition écologique", langue: fr}
+  - {terme: "chief sustainability officer", langue: en}
+  - {terme: "sustainability director", langue: en}
+  - {terme: "head sustainability", langue: en}
+  - {terme: "chief impact officer", langue: en}
+
+  # --- Recherche et expertise ---
+  - {terme: "directeur recherche", langue: fr}
+  - {terme: "directrice recherche", langue: fr}
+  - {terme: "directeur scientifique", langue: fr}
+  - {terme: "directrice scientifique", langue: fr}
+  - {terme: "directeur médical", langue: fr}
+  - {terme: "directrice médicale", langue: fr}
+  - {terme: "research director", langue: en}
+  - {terme: "chief scientific officer", langue: en}
+  - {terme: "head research", langue: en}
+  - {terme: "chief medical officer", langue: en}
+
+  # --- Achats et qualité ---
+  - {terme: "directeur achats", langue: fr}
+  - {terme: "directrice achats", langue: fr}
+  - {terme: "directeur qualité", langue: fr}
+  - {terme: "directrice qualité", langue: fr}
+  - {terme: "chief procurement officer", langue: en}
+
+  # --- Termes généraux (tout poste de direction) ---
+  - {terme: "directeur", langue: fr}
+  - {terme: "directrice", langue: fr}
+  - {terme: "director", langue: en}
+  - {terme: "chief", langue: en}
+  - {terme: "head", langue: en}
+  - {terme: "vice president", langue: en}
+  - {terme: "VP", langue: en}
