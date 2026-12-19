@@ -45,9 +45,21 @@ export function lieuDansZones(lieu, criteres) {
   return champs.some((champ) => zones.includes(champ)) ? "oui" : "non";
 }
 
+const MOTS_VIDES = new Set(["de", "des", "du", "la", "le", "les", "l", "d", "et", "en", "a", "au", "aux", "of", "the", "and", "for", "h", "f"]);
+// Mots utiles d'un texte, ramenés à une forme commune : sans accents, sans pluriel, masculin et féminin réunis
+// (« directrice » et « directeur », « générale » et « général », « déléguée » et « délégué »).
+export function racines(texte) {
+  return sansAccents(texte).split(" ").filter((mot) => mot && !MOTS_VIDES.has(mot)).map((mot) => {
+    if (mot.length <= 3) return mot;
+    let racine = mot.replace(/s$/, "").replace(/rice$/, "eur").replace(/iere$/, "ier").replace(/e+$/, "");
+    return racine.length >= 3 ? racine : mot;
+  });
+}
+
+// Mots-clés trouvés dans l'intitulé : tous les mots du mot-clé y figurent, dans n'importe quel ordre.
 function motsCles(intitule, mots) {
-  const titre = " " + sansAccents(intitule) + " ";
-  return (mots || []).map(sansAccents).filter(Boolean).filter((mot) => titre.includes(" " + mot + " ") || titre.includes(" " + mot + "s "));
+  const titre = new Set(racines(intitule));
+  return (mots || []).filter((mot) => { const r = racines(mot); return r.length > 0 && r.every((x) => titre.has(x)); });
 }
 
 // Renvoie { elimine, motifs, score, detail, evaluation }.

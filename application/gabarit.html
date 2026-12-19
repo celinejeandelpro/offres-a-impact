@@ -158,37 +158,39 @@ claude-header,.bandeau{display:flex;flex-wrap:wrap;align-items:center;gap:8px 24
 <section class="vue" id="vue-criteres" aria-labelledby="t-criteres">
   <div>
     <h1 id="t-criteres" style="font-size:28px">Mes critères</h1>
-    <p class="note">Ils servent à noter les offres et restent dans votre compte Claude. Un critère laissé vide ne filtre rien.</p>
+    <p class="note">Ils servent à noter les offres et restent dans votre compte Claude. Un critère laissé vide ne retire aucune offre.</p>
   </div>
   <form class="formulaire" id="form-criteres">
     <fieldset>
       <legend>Poste recherché</legend>
-      <label for="c-mots">Mots-clés cherchés dans l'intitulé, un par ligne</label>
+      <label for="c-mots">Mots-clés cherchés dans l'intitulé des offres, un par ligne</label>
       <textarea id="c-mots" rows="4" placeholder="directrice générale&#10;secrétaire général&#10;opérations"></textarea>
-      <p class="aide">Familles de poste souhaitées :</p>
+      <p class="aide">Une offre dont l'intitulé contient un de vos mots-clés gagne des points ; aucune n'est retirée. Écrivez le mot qui distingue le poste (« achats », « finance », « plaidoyer ») plutôt qu'un intitulé entier. Masculin ou féminin, singulier ou pluriel, accents et majuscules : peu importe, une seule forme suffit. En revanche, écrivez séparément le français et l'anglais (« achats » et « procurement ») et les sigles (« DAF », « CFO »), car les intitulés sont repris tels que publiés.</p>
+      <p class="aide">Familles de poste souhaitées. Chaque offre est rangée dans une famille d'après son contenu, même quand son intitulé ne contient aucun de vos mots-clés : une offre d'une famille cochée gagne des points. Si vous ne cochez rien, tout est proposé.</p>
       <div class="cases" id="c-familles"></div>
     </fieldset>
     <fieldset>
       <legend>Niveau et contrat</legend>
-      <p class="aide">Pour l'instant, seules les offres de niveau direction sont servies. Sans case cochée, tout est accepté.</p>
+      <p class="aide">Niveaux acceptés. Pour l'instant, seules les offres de niveau direction sont servies. Si vous ne cochez rien, tout est proposé.</p>
       <div class="cases" id="c-niveaux"></div>
-      <p class="aide">Contrats acceptés :</p>
+      <p class="aide">Contrats acceptés. Si vous ne cochez rien, tout est proposé.</p>
       <div class="cases" id="c-contrats"></div>
     </fieldset>
     <fieldset>
       <legend>Secteurs</legend>
-      <p class="aide">Un secteur prioritaire rapporte des points. Un secteur écarté retire l'offre de votre liste.</p>
+      <p class="aide">Un secteur prioritaire rapporte des points. Un secteur écarté retire l'offre de votre liste. Si vous ne changez rien, tous les secteurs sont proposés.</p>
       <div class="secteurs" id="c-secteurs"></div>
     </fieldset>
     <fieldset>
       <legend>Type de structure</legend>
+      <p class="aide">Types de structure souhaités : une offre d'un type coché gagne des points. Si vous ne cochez rien, tout est proposé.</p>
       <div class="cases" id="c-types"></div>
     </fieldset>
     <fieldset>
       <legend>Lieux</legend>
-      <p class="aide">Sans région ni lieu, les offres de toute la France sont gardées.</p>
+      <p class="aide">Une offre est gardée si elle se trouve dans une région cochée, ou dans une ville ou un département que vous écrivez en dessous. Vous pouvez utiliser les régions seules, les villes et départements seuls, ou les deux ensemble. Si vous ne cochez rien et n'écrivez rien, toute la France est proposée.</p>
       <div class="cases" id="c-regions"></div>
-      <label for="c-lieux">Villes ou départements en plus, séparés par des virgules</label>
+      <label for="c-lieux">Villes ou départements, en toutes lettres et séparés par des virgules. Utile pour viser plus fin qu'une région, ou pour ajouter un lieu hors des régions cochées.</label>
       <input type="text" id="c-lieux" placeholder="Lyon, Loire-Atlantique">
       <div class="cases"><label for="c-teletravail"><input type="checkbox" id="c-teletravail"> Inclure les offres en télétravail complet</label></div>
     </fieldset>
@@ -297,7 +299,7 @@ claude-header,.bandeau{display:flex;flex-wrap:wrap;align-items:center;gap:8px 24
   </div>
   <div class="carte">
     <h2>Versions</h2>
-    <p id="ap-versions" class="note">Application 0.1.0.</p>
+    <p id="ap-versions" class="note">Application 0.1.1.</p>
     <p class="note">L'export et l'import de vos données, le profil et le suivi des candidatures arrivent dans les prochaines versions.</p>
   </div>
   <div class="carte">
@@ -319,7 +321,7 @@ claude-header,.bandeau{display:flex;flex-wrap:wrap;align-items:center;gap:8px 24
 <script type="module">
 /*NOTATION*/
 
-const VERSION_APPLICATION = "0.1.0";
+const VERSION_APPLICATION = "0.1.1";
 const SERVEUR = "Offres à impact";
 const VUES = ["offres", "criteres", "demarrage", "a-propos"];
 const PAR_LOT = 40;
