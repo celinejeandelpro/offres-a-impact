@@ -1,0 +1,678 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Offres à impact</title>
+<meta name="claude:search" content="Application de recherche d'emploi à impact, pour les postes de direction en France. On y règle ses critères (familles de poste, secteurs, lieux, salaire), puis on parcourt les offres des 30 derniers jours, notées de 0 à 100 et triées, pour les retenir ou les écarter. Présentation sobre en onglets, liste d'offres avec score et pastille d'évaluation. Veille emploi, économie sociale et solidaire, service public, transition écologique.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700&family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&display=swap">
+<style>
+/* Plan : bandeau fixe (titre, onglets), une colonne de 920 px ; les offres sont des lignes, le score à gauche. */
+:root{--fond:#f2f5f1;--carte:#ffffff;--creux:#e8ede8;--encre:#14201b;--discret:#55655e;--trait:#d2dad4;--accent:#0b6b57;--sur-accent:#ffffff;--accent-doux:#dff0ea;
+  --bon:#17703a;--bon-doux:#dcf1e2;--moyen:#7d5f00;--moyen-doux:#f6ecc8;--faible:#5f6b66;--faible-doux:#e6ebe8;--alerte:#b3261e;
+  --titre:"Bricolage Grotesque","IBM Plex Sans",system-ui,sans-serif;--texte:"IBM Plex Sans",system-ui,sans-serif;--mono:"IBM Plex Mono",ui-monospace,monospace}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){color-scheme:dark;--fond:#0f1513;--carte:#17201d;--creux:#1e2a26;--encre:#e6efeb;--discret:#9aaca5;--trait:#2b3934;--accent:#5fd0b4;--sur-accent:#06231c;--accent-doux:#173a32;--bon:#74d591;--bon-doux:#163524;--moyen:#e6c35c;--moyen-doux:#3a3114;--faible:#9aaca5;--faible-doux:#232e2a;--alerte:#ff8a80}}
+:root[data-theme="dark"]{color-scheme:dark;--fond:#0f1513;--carte:#17201d;--creux:#1e2a26;--encre:#e6efeb;--discret:#9aaca5;--trait:#2b3934;--accent:#5fd0b4;--sur-accent:#06231c;--accent-doux:#173a32;--bon:#74d591;--bon-doux:#163524;--moyen:#e6c35c;--moyen-doux:#3a3114;--faible:#9aaca5;--faible-doux:#232e2a;--alerte:#ff8a80}
+*{box-sizing:border-box}
+body{margin:0;background:var(--fond);color:var(--encre);font:16px/1.5 var(--texte)}
+h1,h2,h3{margin:0;font-family:var(--titre);text-wrap:balance;line-height:1.2}
+p{margin:0}
+a{color:var(--accent)}
+button,input,select,textarea{font:inherit;color:inherit}
+.bouton{font-weight:500;font-size:15px;color:var(--sur-accent);background:var(--accent);border:1px solid var(--accent);border-radius:6px;padding:8px 14px;cursor:pointer;text-decoration:none;display:inline-block}
+.bouton.second{color:var(--accent);background:transparent}
+.bouton.discret{color:var(--discret);background:transparent;border-color:var(--trait)}
+.bouton[disabled]{opacity:.55;cursor:progress}
+:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+main{max-width:920px;margin:0 auto;padding:24px 16px 64px}
+.vue{display:none;flex-direction:column;gap:24px}
+.vue.active{display:flex}
+.carte{background:var(--carte);border:1px solid var(--trait);border-radius:8px;padding:16px}
+.note{color:var(--discret);font-size:14px}
+[hidden]{display:none!important}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+claude-header,.bandeau{display:flex;flex-wrap:wrap;align-items:center;gap:8px 24px}
+.bandeau{position:sticky;top:0;z-index:5;background:var(--carte);border-bottom:1px solid var(--trait);padding:10px 16px}
+.bandeau .marque{font:700 20px var(--titre);color:var(--accent);margin:0}
+.onglets{display:flex;flex-wrap:wrap;gap:4px}
+.onglets a{padding:6px 12px;border-radius:6px;color:var(--discret);text-decoration:none;font-weight:500;font-size:15px}
+.onglets a[aria-current="page"]{background:var(--accent-doux);color:var(--accent)}
+</style>
+<div class="bandeau">
+  <claude-header>
+    <p class="marque">Offres à impact</p>
+    <nav class="onglets" aria-label="Écrans">
+      <a href="#offres" data-vue="offres">Offres</a>
+      <a href="#criteres" data-vue="criteres">Mes critères</a>
+      <a href="#demarrage" data-vue="demarrage">Démarrage</a>
+      <a href="#a-propos" data-vue="a-propos">À propos</a>
+    </nav>
+  </claude-header>
+</div>
+
+<main>
+
+<style>
+.alerte{border-left:4px solid var(--moyen);background:var(--moyen-doux);border-radius:6px;padding:10px 14px;font-size:15px;margin-bottom:24px}
+</style>
+<p class="alerte" id="bandeau-exemples" hidden></p>
+
+<!-- ======================= Offres ======================= -->
+<style>
+.resume-offres{display:flex;flex-wrap:wrap;gap:8px 24px;align-items:baseline}
+.resume-offres h1{font-size:28px}
+.filtres{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px;align-items:end}
+.filtres label{display:flex;flex-direction:column;gap:4px;font-size:13px;color:var(--discret);font-weight:500}
+.filtres select,.filtres input[type="search"]{background:var(--carte);border:1px solid var(--trait);border-radius:6px;padding:7px 8px;min-width:0;width:100%}
+.liste{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:12px}
+.offre{background:var(--carte);border:1px solid var(--trait);border-radius:8px;padding:16px;display:grid;grid-template-columns:72px 1fr;gap:8px 16px}
+.offre>*{grid-column:2;min-width:0}
+.offre .score{grid-column:1;grid-row:1/span 9;display:flex;flex-direction:column;align-items:center;gap:6px}
+.offre .score b{font:500 28px/1 var(--mono);font-variant-numeric:tabular-nums}
+.pastille{font-size:12px;font-weight:600;border-radius:99px;padding:2px 8px;white-space:nowrap}
+.pastille.interessante{background:var(--bon-doux);color:var(--bon)}
+.pastille.compatible{background:var(--moyen-doux);color:var(--moyen)}
+.pastille.non-pertinente{background:var(--faible-doux);color:var(--faible)}
+.pastille.etat{background:var(--accent-doux);color:var(--accent)}
+.offre h3{font-size:18px;overflow-wrap:anywhere}
+.offre .faits{color:var(--discret);font-size:14px}
+.offre .texte{font-size:15px;max-width:68ch}
+.offre .etiquettes{display:flex;flex-wrap:wrap;gap:6px;padding:0;margin:0;list-style:none}
+.offre .etiquettes li{font-size:13px;background:var(--creux);border-radius:4px;padding:1px 8px}
+.offre .motifs{font-size:14px;color:var(--alerte)}
+.offre details{font-size:14px;color:var(--discret)}
+.offre details table{border-collapse:collapse;margin-top:6px;font-variant-numeric:tabular-nums}
+.offre details td{padding:2px 12px 2px 0;vertical-align:top}
+.offre .actions{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.offre .actions select{background:var(--carte);border:1px solid var(--trait);border-radius:6px;padding:7px 8px}
+.offre .signalement{background:var(--creux);border-radius:6px;padding:10px 12px;font-size:14px;display:flex;flex-direction:column;gap:8px}
+.offre .signalement pre{margin:0;font:13px/1.45 var(--mono);white-space:pre-wrap;overflow-wrap:anywhere}
+@media (max-width:520px){.offre{grid-template-columns:1fr}.offre>*{grid-column:1}.offre .score{grid-row:auto;flex-direction:row}}
+</style>
+<section class="vue" id="vue-offres" aria-labelledby="t-offres">
+  <div class="resume-offres">
+    <h1 id="t-offres">Offres</h1>
+    <p class="note" id="compte-offres" role="status">Chargement des offres…</p>
+  </div>
+  <p class="carte" id="invite-criteres" hidden>Vos critères ne sont pas encore réglés : toutes les offres ont à peu près le même score. <a href="#criteres">Régler mes critères</a></p>
+  <div class="filtres">
+    <label for="f-affichage">Afficher
+      <select id="f-affichage">
+        <option value="a-traiter">Offres à traiter</option>
+        <option value="retenue">Offres retenues</option>
+        <option value="ecartee">Offres écartées</option>
+        <option value="toutes">Toutes</option>
+      </select>
+    </label>
+    <label for="f-evaluation">Évaluation
+      <select id="f-evaluation">
+        <option value="pertinentes">Intéressantes et compatibles</option>
+        <option value="interessante">Intéressantes</option>
+        <option value="toutes">Toutes, y compris non pertinentes</option>
+      </select>
+    </label>
+    <label for="f-secteur">Secteur
+      <select id="f-secteur"><option value="">Tous les secteurs</option></select>
+    </label>
+    <label for="f-region">Région
+      <select id="f-region"><option value="">Toutes les régions</option></select>
+    </label>
+    <label for="f-texte">Chercher
+      <input type="search" id="f-texte" placeholder="Intitulé, employeur…">
+    </label>
+  </div>
+  <ol class="liste" id="liste-offres"></ol>
+  <p class="note" id="offres-vide" hidden></p>
+  <div><button type="button" class="bouton second" id="b-plus" hidden>Afficher plus d'offres</button></div>
+</section>
+
+<!-- ======================= Mes critères ======================= -->
+<style>
+.formulaire{display:flex;flex-direction:column;gap:16px}
+.formulaire fieldset{border:1px solid var(--trait);border-radius:8px;background:var(--carte);padding:12px 16px 16px;margin:0;min-width:0;display:flex;flex-direction:column;gap:10px}
+.formulaire legend{font:500 17px var(--titre);padding:0 6px}
+.formulaire .aide{color:var(--discret);font-size:14px;max-width:70ch}
+.cases{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:6px 16px}
+.cases label{display:flex;gap:8px;align-items:flex-start;font-size:15px}
+.formulaire textarea,.formulaire input[type="text"],.formulaire input[type="number"]{background:var(--fond);border:1px solid var(--trait);border-radius:6px;padding:8px;width:100%;max-width:560px}
+.formulaire input[type="number"]{max-width:180px}
+.secteurs{display:flex;flex-direction:column;gap:14px}
+.secteurs h3{font:600 13px var(--texte);color:var(--discret);text-transform:uppercase;letter-spacing:.04em}
+.secteur{display:grid;grid-template-columns:1fr auto;gap:4px 16px;align-items:center;padding:6px 0;border-top:1px solid var(--trait)}
+.secteur small{display:block;color:var(--discret);font-size:13px}
+.secteur .choix{display:flex;gap:2px;background:var(--creux);border-radius:6px;padding:2px}
+.secteur .choix label{font-size:13px;padding:4px 8px;border-radius:4px;cursor:pointer}
+.secteur .choix input{position:absolute;opacity:0;pointer-events:none}
+.secteur .choix label:has(input:checked){background:var(--carte);font-weight:600;box-shadow:0 0 0 1px var(--trait)}
+.secteur .choix label:has(input:focus-visible){outline:3px solid var(--accent)}
+.secteur .choix label:has(input[value="prioritaire"]:checked){color:var(--bon)}
+.secteur .choix label:has(input[value="ecarte"]:checked){color:var(--alerte)}
+.barre{position:sticky;bottom:0;background:var(--fond);padding:12px 0;display:flex;flex-wrap:wrap;gap:12px;align-items:center;border-top:1px solid var(--trait)}
+@media (max-width:520px){.secteur{grid-template-columns:1fr}}
+</style>
+<section class="vue" id="vue-criteres" aria-labelledby="t-criteres">
+  <div>
+    <h1 id="t-criteres" style="font-size:28px">Mes critères</h1>
+    <p class="note">Ils servent à noter les offres et restent dans votre compte Claude. Un critère laissé vide ne filtre rien.</p>
+  </div>
+  <form class="formulaire" id="form-criteres">
+    <fieldset>
+      <legend>Poste recherché</legend>
+      <label for="c-mots">Mots-clés cherchés dans l'intitulé, un par ligne</label>
+      <textarea id="c-mots" rows="4" placeholder="directrice générale&#10;secrétaire général&#10;opérations"></textarea>
+      <p class="aide">Familles de poste souhaitées :</p>
+      <div class="cases" id="c-familles"></div>
+    </fieldset>
+    <fieldset>
+      <legend>Niveau et contrat</legend>
+      <p class="aide">Pour l'instant, seules les offres de niveau direction sont servies. Sans case cochée, tout est accepté.</p>
+      <div class="cases" id="c-niveaux"></div>
+      <p class="aide">Contrats acceptés :</p>
+      <div class="cases" id="c-contrats"></div>
+    </fieldset>
+    <fieldset>
+      <legend>Secteurs</legend>
+      <p class="aide">Un secteur prioritaire rapporte des points. Un secteur écarté retire l'offre de votre liste.</p>
+      <div class="secteurs" id="c-secteurs"></div>
+    </fieldset>
+    <fieldset>
+      <legend>Type de structure</legend>
+      <div class="cases" id="c-types"></div>
+    </fieldset>
+    <fieldset>
+      <legend>Lieux</legend>
+      <p class="aide">Sans région ni lieu, les offres de toute la France sont gardées.</p>
+      <div class="cases" id="c-regions"></div>
+      <label for="c-lieux">Villes ou départements en plus, séparés par des virgules</label>
+      <input type="text" id="c-lieux" placeholder="Lyon, Loire-Atlantique">
+      <div class="cases"><label for="c-teletravail"><input type="checkbox" id="c-teletravail"> Inclure les offres en télétravail complet</label></div>
+    </fieldset>
+    <fieldset>
+      <legend>Salaire</legend>
+      <label for="c-salaire">Salaire plancher, en euros bruts par an</label>
+      <input type="number" id="c-salaire" min="0" step="1000" placeholder="60000">
+      <p class="aide">Une offre dont le salaire maximal annoncé est sous ce plancher est retirée. La plupart des offres n'annoncent pas de salaire : elles sont gardées.</p>
+    </fieldset>
+    <fieldset>
+      <legend>Préférences en texte libre</legend>
+      <label for="c-preferences">Ce que les cases ne disent pas : ce que vous cherchez, ce que vous ne voulez plus</label>
+      <textarea id="c-preferences" rows="4"></textarea>
+      <p class="aide">Ce texte ne change pas encore le score. Il servira à la notation par Claude, dans une prochaine version.</p>
+    </fieldset>
+    <div class="barre">
+      <button type="submit" class="bouton" id="b-enregistrer">Enregistrer mes critères</button>
+      <button type="button" class="bouton discret" id="b-reinitialiser">Tout vider</button>
+      <span class="note" id="etat-criteres" role="status"></span>
+    </div>
+  </form>
+</section>
+
+<!-- ======================= Démarrage ======================= -->
+<style>
+.etapes{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:12px}
+.etape{background:var(--carte);border:1px solid var(--trait);border-left:4px solid var(--trait);border-radius:8px;padding:16px;display:flex;flex-direction:column;gap:8px}
+.etape[data-etat="bon"]{border-left-color:var(--bon)}
+.etape[data-etat="a-faire"]{border-left-color:var(--moyen)}
+.etape h2{font-size:18px}
+.etape .etat{font-size:14px;font-weight:500;color:var(--discret)}
+.etape[data-etat="bon"] .etat{color:var(--bon)}
+.etape[data-etat="a-faire"] .etat{color:var(--moyen)}
+.etape ol{margin:0;padding-left:20px;display:flex;flex-direction:column;gap:4px;font-size:15px}
+.etape code{font:14px var(--mono);background:var(--creux);padding:1px 6px;border-radius:4px;overflow-wrap:anywhere}
+.etape .rang{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+</style>
+<section class="vue" id="vue-demarrage" aria-labelledby="t-demarrage">
+  <div>
+    <h1 id="t-demarrage" style="font-size:28px">Démarrage</h1>
+    <p class="note">Quatre étapes, à faire une seule fois. Chacune se vérifie seule.</p>
+  </div>
+  <ol class="etapes">
+    <li class="etape" id="e-copie">
+      <h2>1. Votre copie de la page</h2>
+      <p class="etat" id="e-copie-etat">Vérification…</p>
+      <p>L'application enregistre vos critères et vos décisions dans votre propre copie de cette page. Si vous consultez la page de quelqu'un d'autre, dupliquez-la dans votre compte Claude depuis le menu de la page, puis ouvrez votre copie.</p>
+    </li>
+    <li class="etape" id="e-connecteur">
+      <h2>2. Le connecteur « Offres à impact »</h2>
+      <p class="etat" id="e-connecteur-etat">Pas encore testé.</p>
+      <p>Le connecteur apporte les offres. Il ne reçoit rien sur vous et ne demande aucun compte.</p>
+      <ol>
+        <li>Dans Claude, ouvrez les réglages des connecteurs et choisissez « Ajouter un connecteur personnalisé ».</li>
+        <li>Nom : <code>Offres à impact</code>, exactement ainsi.</li>
+        <li>Adresse : <code id="adresse-connecteur">https://offres-a-impact.celine-jeandel-pro.workers.dev</code></li>
+        <li>Revenez ici et testez. Claude vous demandera votre accord la première fois.</li>
+      </ol>
+      <div class="rang">
+        <button type="button" class="bouton" id="b-tester">Tester le connecteur</button>
+        <button type="button" class="bouton second" id="b-copier-adresse">Copier l'adresse</button>
+        <span class="note" id="copie-adresse" role="status"></span>
+      </div>
+    </li>
+    <li class="etape" id="e-criteres">
+      <h2>3. Vos critères</h2>
+      <p class="etat" id="e-criteres-etat">Vérification…</p>
+      <p>Familles de poste, secteurs, lieux, salaire : ils décident du score de chaque offre.</p>
+      <div class="rang"><a class="bouton second" href="#criteres">Régler mes critères</a></div>
+    </li>
+    <li class="etape" id="e-profil">
+      <h2>4. Votre profil</h2>
+      <p class="etat">Arrive dans la prochaine version.</p>
+      <p>Vous pourrez déposer votre CV pour que Claude affine la notation des offres les mieux classées. D'ici là, la notation se fait sur vos critères.</p>
+    </li>
+  </ol>
+</section>
+
+<!-- ======================= À propos ======================= -->
+<style>
+.apropos{display:flex;flex-direction:column;gap:16px}
+.apropos .carte{display:flex;flex-direction:column;gap:10px}
+.apropos h2{font-size:19px}
+.apropos ul{margin:0;padding-left:20px;display:flex;flex-direction:column;gap:4px;max-width:75ch}
+.apropos .zone-danger{display:flex;flex-wrap:wrap;gap:12px;align-items:center}
+.bouton.danger{background:transparent;color:var(--alerte);border-color:var(--alerte)}
+</style>
+<section class="vue apropos" id="vue-a-propos" aria-labelledby="t-apropos">
+  <h1 id="t-apropos" style="font-size:28px">À propos</h1>
+  <div class="carte">
+    <h2>Ce qu'est un poste à impact, ici</h2>
+    <p>Chaque offre servie a passé un contrôle de son employeur. Dans le doute, l'offre n'est pas servie.</p>
+    <p class="note">Employeurs admis :</p>
+    <ul id="ap-admis"></ul>
+    <p class="note">Non servi :</p>
+    <ul id="ap-non-servi"></ul>
+  </div>
+  <div class="carte">
+    <h2>Ce que la page enregistre, et où</h2>
+    <ul>
+      <li>Vos critères et vos décisions (offres retenues, écartées, signalées) sont enregistrés dans votre copie de la page, donc dans votre compte Claude. Personne d'autre ne les lit.</li>
+      <li>Le connecteur ne reçoit aucune information sur vous : il sert les mêmes offres à tout le monde, et la notation se fait dans cette page.</li>
+      <li>Une offre retenue est recopiée dans votre copie, pour qu'elle reste lisible après son retrait. Les autres ne le sont pas.</li>
+      <li>La page ne contient pas le texte des annonces : chaque offre renvoie à l'annonce d'origine.</li>
+    </ul>
+  </div>
+  <div class="carte">
+    <h2>Versions</h2>
+    <p id="ap-versions" class="note">Application 0.1.0.</p>
+    <p class="note">L'export et l'import de vos données, le profil et le suivi des candidatures arrivent dans les prochaines versions.</p>
+  </div>
+  <div class="carte">
+    <h2>Tout effacer</h2>
+    <p>Supprime vos critères et toutes vos décisions de cette copie. Cette action ne se rattrape pas.</p>
+    <div class="zone-danger">
+      <button type="button" class="bouton danger" id="b-effacer">Tout effacer</button>
+      <button type="button" class="bouton danger" id="b-effacer-oui" hidden>Oui, effacer définitivement</button>
+      <button type="button" class="bouton discret" id="b-effacer-non" hidden>Annuler</button>
+      <span class="note" id="etat-effacer" role="status"></span>
+    </div>
+  </div>
+</section>
+
+</main>
+
+<script type="application/json" id="referentiel-de-secours">/*REFERENTIEL*/</script>
+<script type="application/json" id="fiches-exemples">/*EXEMPLES*/</script>
+<script type="module">
+/*NOTATION*/
+
+const VERSION_APPLICATION = "0.1.0";
+const SERVEUR = "Offres à impact";
+const VUES = ["offres", "criteres", "demarrage", "a-propos"];
+const PAR_LOT = 40;
+const MOTIFS = ["Poste hors de ma cible", "Secteur", "Lieu", "Salaire ou conditions", "Employeur", "Déjà vue ou déjà candidaté", "Autre"];
+const REGIONS = ["Auvergne-Rhône-Alpes", "Bourgogne-Franche-Comté", "Bretagne", "Centre-Val de Loire", "Corse", "Grand Est", "Hauts-de-France", "Île-de-France", "Normandie", "Nouvelle-Aquitaine", "Occitanie", "Pays de la Loire", "Provence-Alpes-Côte d'Azur", "Guadeloupe", "Guyane", "La Réunion", "Martinique", "Mayotte"];
+const LIBELLES = {
+  "direction-generale": "Direction générale", "direction-etablissement-ou-site": "Direction d'établissement ou de site", "operations-administration": "Opérations et administration", "strategie-transformation": "Stratégie et transformation", "finance": "Finance", "ressources-humaines": "Ressources humaines", "programmes-services": "Programmes et services", "plaidoyer-mobilisation": "Plaidoyer et mobilisation", "partenariats-levee-de-fonds": "Partenariats et levée de fonds", "communication-marketing": "Communication et marketing", "numerique-donnees": "Numérique et données", "environnement-rse": "Environnement et RSE", "recherche-expertise": "Recherche et expertise", "juridique": "Juridique", "autre": "Autre",
+  "direction": "Direction", "management": "Management", "confirme": "Confirmé", "junior": "Junior", "stage-ou-alternance": "Stage ou alternance",
+  "association": "Association", "fondation": "Fondation", "cooperative": "Coopérative", "mutuelle": "Mutuelle", "entreprise": "Entreprise engagée (ESUS, société à mission, B Corp)", "etablissement-public-ou-collectivite": "Établissement public ou collectivité", "organisation-internationale": "Organisation internationale",
+  "cdi": "CDI", "cdd": "CDD", "mission-ou-transition": "Mission ou management de transition",
+  "b-corp": "B Corp", "societe-a-mission": "Société à mission", "esus": "ESUS",
+  "partiel": "Télétravail partiel", "total": "Télétravail complet", "aucun": "Sans télétravail",
+  "interessante": "Intéressante", "compatible": "Compatible", "non-pertinente": "Non pertinente",
+  "retenue": "Retenue", "ecartee": "Écartée", "pas-a-impact": "Signalée « pas à impact »",
+};
+const libelle = (code) => LIBELLES[code] || String(code ?? "");
+const COURT = { "entreprise": "Entreprise engagée" };
+
+const $ = (id) => document.getElementById(id);
+function h(balise, attributs, ...enfants) {
+  const e = document.createElement(balise);
+  for (const [cle, valeur] of Object.entries(attributs || {})) {
+    if (valeur == null || valeur === false) continue;
+    if (cle === "class") e.className = valeur;
+    else if (cle === "text") e.textContent = valeur;
+    else if (cle.startsWith("on")) e.addEventListener(cle.slice(2), valeur);
+    else e.setAttribute(cle, valeur === true ? "" : valeur);
+  }
+  for (const enfant of enfants.flat()) if (enfant != null && enfant !== false) e.append(enfant);
+  return e;
+}
+const lireJson = (id) => { try { return JSON.parse($(id).textContent); } catch (_) { return null; } };
+const utiliser = (nom) => (self.claude && self.claude.use ? self.claude.use(nom) : Promise.resolve(null));
+const avecDelai = (promesse, ms) => Promise.race([promesse, new Promise((_, rejet) => setTimeout(() => rejet(new Error("délai dépassé")), ms))]);
+const aujourdHui = () => new Date().toISOString().slice(0, 10);
+
+const E = {
+  vue: "offres",
+  proprietaire: null, base: null, db: null,
+  referentiel: lireJson("referentiel-de-secours") || {},
+  fiches: [], exemples: true, connecteur: { etat: "attente", message: "" },
+  criteres: { ...CRITERES_VIDES }, criteresLus: false,
+  decisions: new Map(),
+  montrees: PAR_LOT, signalement: null,
+};
+
+/* ---------- Navigation ---------- */
+function afficherVue() {
+  const nom = location.hash.slice(1);
+  E.vue = VUES.includes(nom) ? nom : "offres";
+  for (const v of VUES) $("vue-" + v).classList.toggle("active", v === E.vue);
+  document.querySelectorAll(".onglets a").forEach((a) => a.dataset.vue === E.vue ? a.setAttribute("aria-current", "page") : a.removeAttribute("aria-current"));
+}
+addEventListener("hashchange", () => { afficherVue(); scrollTo(0, 0); });
+
+/* ---------- Formulaire des critères ---------- */
+function cases(conteneur, prefixe, codes, libelles) {
+  $(conteneur).replaceChildren(...codes.map((code, i) =>
+    h("label", { for: prefixe + "-" + i }, h("input", { type: "checkbox", id: prefixe + "-" + i, value: code }), " " + (libelles ? libelles(code) : libelle(code)))));
+}
+const cochees = (conteneur) => [...$(conteneur).querySelectorAll("input:checked")].map((i) => i.value);
+const cocher = (conteneur, valeurs) => $(conteneur).querySelectorAll("input").forEach((i) => { i.checked = (valeurs || []).includes(i.value); });
+
+function construireFormulaire() {
+  const r = E.referentiel;
+  cases("c-familles", "fam", (r.familles_poste || []).filter((c) => c !== "autre"));
+  cases("c-niveaux", "niv", r.niveaux || []);
+  cases("c-contrats", "con", (r.contrats || []).filter((c) => !["autre", "non-precise"].includes(c)));
+  cases("c-types", "typ", r.types_structure || []);
+  cases("c-regions", "reg", REGIONS, (x) => x);
+  const familles = new Map();
+  for (const s of r.secteurs || []) { if (!familles.has(s.famille)) familles.set(s.famille, []); familles.get(s.famille).push(s); }
+  $("c-secteurs").replaceChildren(...[...familles].map(([famille, secteurs]) => h("div", {},
+    h("h3", { text: famille || "Secteurs" }),
+    secteurs.map((s) => h("div", { class: "secteur", role: "group", "aria-label": s.libelle },
+      h("div", {}, s.libelle, h("small", { text: s.precision || "" })),
+      h("div", { class: "choix" }, [["prioritaire", "Prioritaire"], ["accepte", "Accepté"], ["ecarte", "Écarté"]].map(([valeur, texte]) =>
+        h("label", { for: "sec-" + s.code + "-" + valeur }, h("input", { type: "radio", name: "sec-" + s.code, id: "sec-" + s.code + "-" + valeur, value: valeur, checked: valeur === "accepte" }), texte))))))));
+}
+
+function lireFormulaire() {
+  const secteurs = {};
+  for (const s of E.referentiel.secteurs || []) {
+    const choix = document.querySelector('input[name="sec-' + s.code + '"]:checked');
+    if (choix && choix.value !== "accepte") secteurs[s.code] = choix.value;
+  }
+  const lignes = (texte, separateur) => texte.split(separateur).map((x) => x.trim()).filter(Boolean);
+  const plancher = Number($("c-salaire").value);
+  return {
+    mots_cles: lignes($("c-mots").value, /[\n;]+/), familles: cochees("c-familles"), niveaux: cochees("c-niveaux"), contrats: cochees("c-contrats"),
+    secteurs, types_structure: cochees("c-types"), regions: cochees("c-regions"), lieux: lignes($("c-lieux").value, /[,;\n]+/),
+    teletravail_total: $("c-teletravail").checked, salaire_plancher: plancher > 0 ? plancher : null, preferences: $("c-preferences").value.trim(),
+  };
+}
+
+function remplirFormulaire(c) {
+  $("c-mots").value = (c.mots_cles || []).join("\n");
+  cocher("c-familles", c.familles); cocher("c-niveaux", c.niveaux); cocher("c-contrats", c.contrats); cocher("c-types", c.types_structure); cocher("c-regions", c.regions);
+  for (const s of E.referentiel.secteurs || []) {
+    const bouton = $("sec-" + s.code + "-" + ((c.secteurs || {})[s.code] || "accepte"));
+    if (bouton) bouton.checked = true;
+  }
+  $("c-lieux").value = (c.lieux || []).join(", ");
+  $("c-teletravail").checked = Boolean(c.teletravail_total);
+  $("c-salaire").value = c.salaire_plancher || "";
+  $("c-preferences").value = c.preferences || "";
+}
+
+async function enregistrerCriteres(criteres, message) {
+  E.criteres = { ...CRITERES_VIDES, ...criteres };
+  E.montrees = PAR_LOT;
+  dessinerOffres(); dessinerDemarrage();
+  if (!E.db || !E.base) { $("etat-criteres").textContent = "Critères appliqués, mais non enregistrés : ouvrez votre propre copie de la page pour les garder."; return; }
+  $("b-enregistrer").disabled = true;
+  try {
+    await E.db.doc(E.base + "/criteres").set({ ...E.criteres, version: VERSION_APPLICATION, maj: new Date().toISOString() });
+    $("etat-criteres").textContent = message;
+  } catch (e) { $("etat-criteres").textContent = "Enregistrement impossible : " + decrireErreur(e) + ". Réessayez."; }
+  $("b-enregistrer").disabled = false;
+}
+
+/* ---------- Offres ---------- */
+function decrireErreur(e) { return e ? (e.message || String(e)) : "erreur inconnue"; }
+function texteLieu(f) {
+  const l = f.lieu || {};
+  const lieu = [l.ville, l.departement && l.departement !== l.ville ? l.departement : null].filter(Boolean).join(", ") || l.region || l.pays || "Lieu non précisé";
+  return f.teletravail && f.teletravail !== "non-precise" && f.teletravail !== "aucun" ? lieu + " (" + libelle(f.teletravail).toLowerCase() + ")" : lieu;
+}
+function texteSalaire(f) {
+  const s = f.salaire; if (!s || (!s.min && !s.max)) return null;
+  const n = (x) => Number(x).toLocaleString("fr-FR");
+  const fourchette = s.min && s.max && s.min !== s.max ? n(s.min) + " à " + n(s.max) : n(s.min || s.max);
+  return fourchette + " " + (s.devise || "EUR") + " " + ({ annuel: "par an", mensuel: "par mois", journalier: "par jour", horaire: "par heure" }[s.periode] || "");
+}
+const secteurDe = (code) => (E.referentiel.secteurs || []).find((s) => s.code === code);
+
+function lignesOffres() {
+  const fiches = new Map(E.fiches.map((f) => [f.id, f]));
+  for (const [id, d] of E.decisions) if (d.fiche && !fiches.has(id)) fiches.set(id, { ...d.fiche, _hors_liste: true });
+  const texte = sansAccents($("f-texte").value), affichage = $("f-affichage").value, evaluation = $("f-evaluation").value, secteur = $("f-secteur").value, region = $("f-region").value;
+  const toutes = [...fiches.values()].map((fiche) => ({ fiche, note: noter(fiche, E.criteres, E.referentiel), decision: E.decisions.get(fiche.id) || null }));
+  const comptes = { total: E.fiches.length, interessante: 0, compatible: 0, "non-pertinente": 0, retenue: 0, ecartee: 0 };
+  for (const l of toutes) {
+    if (l.decision) comptes[l.decision.etat === "retenue" ? "retenue" : "ecartee"]++;
+    else if (comptes[l.note.evaluation] != null) comptes[l.note.evaluation]++;
+  }
+  const lignes = toutes.filter((l) => {
+    const etat = l.decision ? (l.decision.etat === "retenue" ? "retenue" : "ecartee") : "a-traiter";
+    if (affichage !== "toutes" && etat !== affichage) return false;
+    if (etat === "a-traiter") {
+      if (evaluation === "pertinentes" && l.note.evaluation === "non-pertinente") return false;
+      if (evaluation === "interessante" && l.note.evaluation !== "interessante") return false;
+    }
+    if (secteur && l.fiche.secteur !== secteur && l.fiche.secteur_secondaire !== secteur) return false;
+    if (region && sansAccents(l.fiche.lieu && l.fiche.lieu.region) !== sansAccents(region)) return false;
+    if (texte && !sansAccents([l.fiche.intitule, l.fiche.employeur, l.fiche.resume].join(" ")).includes(texte)) return false;
+    return true;
+  }).sort((a, b) => (a.note.elimine - b.note.elimine) || (b.note.score - a.note.score) || String(b.fiche.date_collecte).localeCompare(String(a.fiche.date_collecte)));
+  return { lignes, comptes };
+}
+
+async function decider(fiche, etat, motif) {
+  const decision = { etat, motif: motif || "", date: new Date().toISOString() };
+  if (etat === "retenue") decision.fiche = fiche;
+  E.decisions.set(fiche.id, decision);
+  dessinerOffres();
+  if (!E.db || !E.base || fiche.exemple) return;
+  try { await E.db.doc(E.base + "/lists/decisions/" + fiche.id).set(decision); }
+  catch (e) { $("compte-offres").textContent = "Décision non enregistrée : " + decrireErreur(e); }
+}
+async function retablir(fiche) {
+  E.decisions.delete(fiche.id);
+  if (E.signalement === fiche.id) E.signalement = null;
+  dessinerOffres();
+  if (!E.db || !E.base || fiche.exemple) return;
+  try { await E.db.doc(E.base + "/lists/decisions/" + fiche.id).delete(); }
+  catch (e) { $("compte-offres").textContent = "Rétablissement non enregistré : " + decrireErreur(e); }
+}
+
+function texteSignalement(f) {
+  return ["Signalement « Offres à impact » : offre qui ne me semble pas à impact", "Fiche : " + f.id, "Employeur : " + (f.employeur || ""), "Intitulé : " + (f.intitule || ""), "Secteur indiqué : " + ((secteurDe(f.secteur) || {}).libelle || f.secteur || ""), "Pourquoi : "].join("\n");
+}
+
+function elementOffre({ fiche: f, note, decision }) {
+  const s = secteurDe(f.secteur);
+  const faits = [f.employeur, s ? s.libelle : f.secteur, texteLieu(f), texteSalaire(f), f.contrat && f.contrat !== "non-precise" ? libelle(f.contrat) : null, COURT[f.type_structure] || (f.type_structure ? libelle(f.type_structure) : null)]
+    .concat((f.labels || []).map(libelle)).filter(Boolean);
+  const lien = typeof f.lien === "string" && f.lien.startsWith("https://") ? f.lien : null;
+  const actions = h("div", { class: "actions" });
+  if (decision) {
+    actions.append(h("span", { class: "pastille etat", text: libelle(decision.etat) + (decision.motif ? " : " + decision.motif : "") }),
+      h("button", { type: "button", class: "bouton discret", text: "Rétablir", onclick: () => retablir(f) }));
+  } else {
+    const motif = h("select", { "aria-label": "Motif pour écarter cette offre" }, h("option", { value: "", text: "Écarter, motif…" }), MOTIFS.map((m) => h("option", { value: m, text: m })));
+    motif.addEventListener("change", () => { if (motif.value) decider(f, "ecartee", motif.value); });
+    actions.append(h("button", { type: "button", class: "bouton", text: "Retenir", onclick: () => decider(f, "retenue") }), motif,
+      h("button", { type: "button", class: "bouton discret", text: "Pas à impact", onclick: () => { E.signalement = f.id; decider(f, "pas-a-impact"); } }));
+  }
+  if (lien) actions.append(h("a", { class: "bouton second", href: lien, target: "_blank", rel: "noopener noreferrer", text: "Ouvrir l'annonce" }));
+  let signalement = null;
+  if (E.signalement === f.id) {
+    const etat = h("span", { class: "note", role: "status" });
+    signalement = h("div", { class: "signalement" },
+      h("p", { text: "Merci. L'offre est retirée de votre liste. Pour qu'elle soit revue pour tout le monde, copiez ce message, ajoutez votre raison et envoyez-le à la personne qui vous a transmis cet outil. Rien n'est envoyé automatiquement." }),
+      h("pre", { text: texteSignalement(f) }),
+      h("div", { class: "actions" }, h("button", { type: "button", class: "bouton second", text: "Copier le message", onclick: async () => {
+        try { await navigator.clipboard.writeText(texteSignalement(f)); etat.textContent = "Copié."; } catch (_) { etat.textContent = "Copie impossible : sélectionnez le texte à la main."; } } }), etat));
+  }
+  return h("li", { class: "offre" },
+    h("div", { class: "score" }, h("b", { text: String(note.score), title: "Score sur 100" }), h("span", { class: "pastille " + note.evaluation, text: libelle(note.evaluation) })),
+    h("h3", { text: (f.intitule || "Offre sans intitulé") + (f.exemple ? " (exemple fictif)" : "") }),
+    h("p", { class: "faits", text: faits.join(" · ") }),
+    note.elimine ? h("p", { class: "motifs", text: "Retirée de votre liste : " + note.motifs.join(" ; ").toLowerCase() + "." }) : null,
+    f.statut === "retiree" || f._hors_liste ? h("p", { class: "note", text: "Cette offre n'est plus servie : l'annonce a pu être retirée." }) : null,
+    f.resume ? h("p", { class: "texte", text: f.resume }) : null,
+    (f.missions || []).length ? h("ul", { class: "etiquettes", "aria-label": "Missions" }, f.missions.map((m) => h("li", { text: m }))) : null,
+    h("details", {}, h("summary", { text: "Détail du score" + (f.date_collecte ? ", offre collectée le " + f.date_collecte.split("-").reverse().join("/") : "") }),
+      h("table", {}, note.detail.map((d) => h("tr", {}, h("td", { text: d.libelle }), h("td", { text: String(d.points).replace(".", ",") + " / " + d.sur }), h("td", { text: d.raison }))))),
+    actions, signalement);
+}
+
+function dessinerOffres() {
+  const { lignes, comptes } = lignesOffres();
+  E.lignes = lignes;
+  $("liste-offres").replaceChildren(...lignes.slice(0, E.montrees).map(elementOffre));
+  $("b-plus").hidden = lignes.length <= E.montrees;
+  $("invite-criteres").hidden = criteresRenseignes(E.criteres) || !E.fiches.length;
+  const c = E.connecteur;
+  if (c.etat === "attente" && !E.fiches.length) $("compte-offres").textContent = "Chargement des offres…";
+  else $("compte-offres").textContent = comptes.total + (E.exemples ? " offres d'exemple" : " offres des 30 derniers jours") + " : " + comptes.interessante + " intéressantes, " + comptes.compatible + " compatibles, " + comptes["non-pertinente"] + " non pertinentes, " + comptes.retenue + " retenues, " + comptes.ecartee + " écartées.";
+  $("offres-vide").hidden = lignes.length > 0;
+  $("offres-vide").textContent = E.fiches.length ? "Aucune offre ne correspond à ces filtres. Élargissez l'évaluation ou vos critères." : "Aucune offre pour l'instant.";
+}
+for (const id of ["f-affichage", "f-evaluation", "f-secteur", "f-region"]) $(id).addEventListener("change", () => { E.montrees = PAR_LOT; dessinerOffres(); });
+$("f-texte").addEventListener("input", () => { E.montrees = PAR_LOT; dessinerOffres(); });
+$("b-plus").addEventListener("click", () => { E.montrees += PAR_LOT; dessinerOffres(); });
+addEventListener("claude:export", (e) => e.detail.setRows("#liste-offres", (E.lignes || []).map(({ fiche: f, note, decision }) => ({
+  "Score": String(note.score), "Évaluation": libelle(note.evaluation), "Intitulé": f.intitule || "", "Employeur": f.employeur || "", "Secteur": (secteurDe(f.secteur) || {}).libelle || f.secteur || "",
+  "Lieu": texteLieu(f), "Salaire": texteSalaire(f) || "", "Décision": decision ? libelle(decision.etat) + (decision.motif ? " : " + decision.motif : "") : "", "Annonce": f.lien || "" }))));
+
+function remplirFiltres() {
+  const secteur = $("f-secteur"), region = $("f-region"), vs = secteur.value, vr = region.value;
+  secteur.replaceChildren(h("option", { value: "", text: "Tous les secteurs" }), (E.referentiel.secteurs || []).map((s) => h("option", { value: s.code, text: s.libelle })));
+  const regions = [...new Set(E.fiches.map((f) => f.lieu && f.lieu.region).filter(Boolean))].sort((a, b) => a.localeCompare(b, "fr"));
+  region.replaceChildren(h("option", { value: "", text: "Toutes les régions" }), regions.map((r) => h("option", { value: r, text: r })));
+  secteur.value = vs; region.value = vr;
+}
+
+/* ---------- Connecteur ---------- */
+function lireReponse(resultat) {
+  let p = resultat && resultat.payload;
+  if (p === undefined && resultat && Array.isArray(resultat.content)) { const bloc = resultat.content.find((b) => b && typeof b.text === "string"); p = bloc ? bloc.text : undefined; }
+  if (typeof p === "string") { try { p = JSON.parse(p); } catch (_) {} }
+  return p;
+}
+async function chargerOffres() {
+  E.connecteur = { etat: "attente", message: "Interrogation du connecteur…" }; dessinerDemarrage();
+  try {
+    const mcp = await avecDelai(utiliser("mcp"), 20000).catch(() => null);
+    if (!mcp) throw Object.assign(new Error("les connecteurs ne sont pas disponibles dans cette vue de la page"), { code: "indisponible" });
+    const referentiel = lireReponse(await mcp.callTool(SERVEUR, "lire_referentiel", {}));
+    if (!referentiel || !Array.isArray(referentiel.secteurs)) throw new Error("réponse inattendue du connecteur");
+    const fiches = [];
+    for (let page = 1, pages = 1; page <= pages && page <= 25; page++) {
+      const r = lireReponse(await mcp.callTool(SERVEUR, "lister_fiches", page > 1 ? { page } : {}));
+      if (!r || !Array.isArray(r.fiches)) throw new Error("réponse inattendue du connecteur");
+      fiches.push(...r.fiches); pages = Number(r.pages) || 1;
+    }
+    const brouillon = lireFormulaire();
+    E.referentiel = referentiel; E.fiches = fiches.filter((f) => f && typeof f.id === "string" && !f.exemple); E.exemples = false;
+    construireFormulaire(); remplirFormulaire(brouillon); dessinerAPropos();
+    E.connecteur = { etat: "ok", message: "Connecté : " + E.fiches.length + " offres reçues, référentiel " + (referentiel.version || referentiel.version_referentiel || "") + "." };
+  } catch (e) {
+    const absent = e && /not_connected|not_found|unknown_server/.test(String(e.code || ""));
+    E.connecteur = { etat: "erreur", message: e && e.code === "indisponible" ? "Connecteur indisponible dans cette vue. Ouvrez votre propre copie de la page."
+      : absent ? "Le connecteur « Offres à impact » n'est pas encore ajouté à votre compte Claude. Suivez les quatre lignes ci-dessous."
+      : "Le connecteur n'a pas répondu : " + decrireErreur(e) + ". Vérifiez qu'il est ajouté, puis testez de nouveau." };
+  }
+  const b = $("bandeau-exemples");
+  b.hidden = !E.exemples;
+  b.replaceChildren("Les offres affichées sont des exemples fictifs : le connecteur n'est pas encore relié. ", h("a", { href: "#demarrage", text: "Voir le démarrage" }));
+  remplirFiltres(); dessinerOffres(); dessinerDemarrage();
+}
+$("b-tester").addEventListener("click", async () => { $("b-tester").disabled = true; await chargerOffres(); $("b-tester").disabled = false; });
+$("b-copier-adresse").addEventListener("click", async () => {
+  try { await navigator.clipboard.writeText($("adresse-connecteur").textContent); $("copie-adresse").textContent = "Adresse copiée."; }
+  catch (_) { $("copie-adresse").textContent = "Copie impossible : sélectionnez l'adresse à la main."; }
+});
+
+/* ---------- Démarrage et À propos ---------- */
+function etape(id, etat, texte) { $(id).dataset.etat = etat; if (texte != null) $(id + "-etat").textContent = texte; }
+function dessinerDemarrage() {
+  if (E.proprietaire === true) etape("e-copie", "bon", "Fait : cette page est la vôtre.");
+  else if (E.proprietaire === false) etape("e-copie", "a-faire", "À faire : vous consultez la page de quelqu'un d'autre.");
+  else etape("e-copie", "", "Vérification…");
+  const c = E.connecteur;
+  etape("e-connecteur", c.etat === "ok" ? "bon" : c.etat === "erreur" ? "a-faire" : "", c.etat === "ok" ? "Fait. " + c.message : c.message || "Pas encore testé.");
+  if (!E.criteresLus) etape("e-criteres", "", "Vérification…");
+  else if (criteresRenseignes(E.criteres)) etape("e-criteres", "bon", "Fait : vos critères sont enregistrés.");
+  else etape("e-criteres", "a-faire", "À faire : aucun critère pour l'instant.");
+}
+function dessinerAPropos() {
+  const r = E.referentiel;
+  $("ap-admis").replaceChildren(...(r.types_admis || []).map((t) => h("li", { text: t })));
+  $("ap-non-servi").replaceChildren(...(r.non_servi || []).map((t) => h("li", { text: t })));
+  $("ap-versions").textContent = "Application " + VERSION_APPLICATION + ". Référentiel " + (r.version || r.version_referentiel || "inconnu") + (r.publication ? ", données publiées le " + String(r.publication).split("-").reverse().join("/") : "") + ".";
+}
+const montrerConfirmation = (oui) => { $("b-effacer").hidden = oui; $("b-effacer-oui").hidden = !oui; $("b-effacer-non").hidden = !oui; };
+$("b-effacer").addEventListener("click", () => { montrerConfirmation(true); $("etat-effacer").textContent = ""; });
+$("b-effacer-non").addEventListener("click", () => montrerConfirmation(false));
+$("b-effacer-oui").addEventListener("click", async () => {
+  montrerConfirmation(false);
+  try {
+    if (E.db && E.base) {
+      await E.db.doc(E.base + "/criteres").delete();
+      for (const id of E.decisions.keys()) await E.db.doc(E.base + "/lists/decisions/" + id).delete();
+    }
+    E.criteres = { ...CRITERES_VIDES }; E.decisions = new Map(); remplirFormulaire(E.criteres); dessinerOffres(); dessinerDemarrage();
+    $("etat-effacer").textContent = "Vos critères et vos décisions sont effacés.";
+  } catch (e) { $("etat-effacer").textContent = "Effacement incomplet : " + decrireErreur(e) + ". Réessayez."; }
+});
+
+/* ---------- Critères : enregistrer, vider ---------- */
+$("form-criteres").addEventListener("submit", (e) => { e.preventDefault(); enregistrerCriteres(lireFormulaire(), "Critères enregistrés. Les offres sont notées de nouveau."); });
+$("b-reinitialiser").addEventListener("click", () => { remplirFormulaire(CRITERES_VIDES); $("etat-criteres").textContent = "Formulaire vidé. Cliquez sur « Enregistrer mes critères » pour confirmer."; });
+$("form-criteres").addEventListener("input", () => { $("etat-criteres").textContent = "Modifications non enregistrées."; });
+
+/* ---------- Données enregistrées ---------- */
+async function chargerDonnees() {
+  try {
+    const [db, user] = await avecDelai(Promise.all([utiliser("db"), utiliser("user")]), 10000);
+    if (user) { E.proprietaire = Boolean(await user.isOwner()); if (db) { E.db = db; E.base = "data/users/" + (await user.id()); } }
+    if (E.db && E.base) {
+      const [criteres, decisions] = await avecDelai(Promise.all([E.db.doc(E.base + "/criteres").get(), E.db.collection(E.base + "/lists/decisions").get()]), 10000);
+      if (criteres && criteres.exists) { E.criteres = { ...CRITERES_VIDES, ...criteres.data() }; if (!E.brouillonRepris) remplirFormulaire(E.criteres); }
+      for (const doc of (decisions && decisions.docs) || []) E.decisions.set(doc.id, doc.data());
+    }
+  } catch (e) { $("etat-criteres").textContent = "Vos données enregistrées n'ont pas pu être lues : " + decrireErreur(e) + ". Rechargez la page avant d'enregistrer."; }
+  E.criteresLus = true;
+  dessinerOffres(); dessinerDemarrage();
+}
+
+/* ---------- Départ ---------- */
+function demarrer(repris) {
+  afficherVue(); construireFormulaire(); dessinerAPropos();
+  E.fiches = lireJson("fiches-exemples") || [];
+  if (repris && repris.brouillon) { remplirFormulaire(repris.brouillon); E.brouillonRepris = true; }
+  remplirFiltres(); dessinerOffres(); dessinerDemarrage();
+  chargerDonnees(); chargerOffres();
+}
+const chaud = self.claude && self.claude.hot;
+if (chaud && chaud.snapshot) chaud.snapshot(() => ({ brouillon: lireFormulaire() }));
+if (chaud && chaud.ready) chaud.ready((d) => demarrer(d || {})); else demarrer((chaud && chaud.data) || {});
+</script>
+</body>
+</html>
