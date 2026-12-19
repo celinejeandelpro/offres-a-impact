@@ -6,8 +6,9 @@ Ce dépôt est public et ne contient que du code. Les mots-clés, le registre de
 
 ## État
 
-- Étape 1 (validée le 18 décembre 2026) : connecteur de test, qui sert un référentiel et deux fiches d'exemple fictives.
-- Étape 2 (en cours) : chaîne des fiches, lancée à la main tant que la recette n'est pas passée.
+- Étape 1 (validée le 18 décembre 2026) : test de copie de la page Claude.
+- Étape 2 (19 décembre 2026) : chaîne des fiches, relue par Céline pour le contrôle de l'impact.
+- Étape 3 (en cours) : le connecteur sert les vraies fiches des 30 derniers jours.
 
 ## Chaîne des fiches
 
@@ -20,9 +21,13 @@ Ce dépôt est public et ne contient que du code. Les mots-clés, le registre de
 | Validation | `src/impact/validation_fiche.py` | Refuse toute valeur hors des listes du référentiel |
 | Garde-fou | `src/impact/garde_fou_copie.py` | Refuse une fiche qui reprend 12 mots consécutifs de l'annonce |
 | Orchestration | `src/impact/production_fiches.py` | Enchaîne les étapes, tient le plafond d'appels, écrit le bilan |
-| Appel à Claude | `src/impact/appel_claude.py` | API Claude, réponses JSON, compteur d'appels et de jetons |
+| Appel à Claude | `src/impact/appel_claude.py` | API Claude, réponse imposée par un schéma, compteur d'appels et de jetons |
+| Remise d'aplomb | `src/impact/normalisation_fiche.py` | Ramène une valeur hors liste à « non-precise » sans rien inventer |
+| Publication | `src/impact/publication_fiches.py` | Prépare les fiches des 30 derniers jours et le référentiel pour le connecteur |
 
-Le programme lit `data/offres/` du dépôt privé et écrit dans son dossier `data/impact/` : `employeurs.csv`, `a-trancher.csv`, `fiches/fiches_AAAA-MM-JJ.json`, `offres_traitees.csv`, `bilan_dernier_passage.json`. Réglages facultatifs, dans le dépôt privé : `config/impact.yml` (modèle, plafond d'appels, niveaux servis) et `config/employeurs-decides.yml` (listes `admis` et `refuses`).
+Le programme lit `data/offres/` du dépôt privé et écrit dans son dossier `data/impact/` : `employeurs.csv`, `a-trancher.csv`, `fiches/fiches_AAAA-MM-JJ.json`, `offres_traitees.csv`, `bilan_dernier_passage.json`. Réglages facultatifs, dans le dépôt privé : `config/impact.yml` (modèle, plafond d'appels, niveaux servis) et `config/employeurs-decides.yml` (listes `admis`, `refuses` et `sites_de_confiance`). Une décision qui change un verdict est appliquée aux fiches déjà produites au passage suivant.
+
+Le connecteur embarque ses données au déploiement : `connecteur/donnees/` ne contient ici que des exemples fictifs, remplacés par le flux de production. Aucune fiche réelle n'est enregistrée dans ce dépôt.
 
 Résultats possibles pour une offre : `fiche`, `refuse`, `doute`, `hors-niveau`, `invalide`, `copie`, `sans-annonce`. Une offre non traitée faute d'appels est reprise au passage suivant.
 
@@ -34,8 +39,8 @@ referentiel/referentiel.json        listes de valeurs et définition de l'impact
 src/impact/                         chaîne des fiches (Python)
 tests/                              tests hors ligne (pytest), Claude remplacé par un faux client
 .github/workflows/
-├── deploiement-connecteur.yml      teste puis déploie le connecteur
-└── production-fiches.yml           produit les fiches (lancement manuel)
+├── tests.yml                       tests à chaque envoi
+└── production-fiches.yml           chaque jour : fiches, puis déploiement du connecteur
 ```
 
 ## Lancer en local

@@ -1,0 +1,4 @@
+[
+  {"id": "exemple-1", "exemple": true, "intitule": "Directrice générale (exemple fictif)", "employeur": "Association Exemple", "secteur": "insertion-emploi-formation", "date_collecte": "2026-12-18", "statut": "ouverte"},
+  {"id": "exemple-2", "exemple": true, "intitule": "Directeur des opérations (exemple fictif)", "employeur": "Coopérative Exemple", "secteur": "climat-energie", "date_collecte": "2026-12-17", "statut": "ouverte"}
+]
