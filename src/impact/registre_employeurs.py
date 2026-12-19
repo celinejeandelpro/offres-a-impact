@@ -34,6 +34,9 @@ class RegistreEmployeurs:
     def __init__(self, chemin: Path, chemin_decisions: Path | None = None):
         self.chemin = chemin
         self.lignes: dict[str, dict] = {}
+        self.sites_de_confiance: dict[str, dict] = {}  # sites d'emploi dont toutes les offres sont admises
+        self.nouveaux_admis: set[str] = set()   # clés passées à « admis » par une décision de Céline
+        self.nouveaux_refuses: set[str] = set()
         if chemin.exists():
             with open(chemin, encoding="utf-8", newline="") as fichier:
                 for ligne in csv.DictReader(fichier):
@@ -45,13 +48,26 @@ class RegistreEmployeurs:
             return
         with open(chemin, encoding="utf-8") as fichier:
             decisions = yaml.safe_load(fichier) or {}
+        for entree in decisions.get("sites_de_confiance") or []:
+            self.sites_de_confiance[cle_employeur(entree["nom"])] = entree
         for entree in decisions.get("admis") or []:
+            self._noter_changement(entree["nom"], "admis")
             self.enregistrer(
                 entree["nom"], "admis", entree.get("secteur", ""),
                 entree.get("type_structure", ""), "Décision de Céline", origine="celine",
             )
         for nom in decisions.get("refuses") or []:
+            self._noter_changement(nom, "refuse")
             self.enregistrer(nom, "refuse", "", "", "Décision de Céline", origine="celine")
+
+    def _noter_changement(self, nom: str, verdict: str) -> None:
+        cle = cle_employeur(nom)
+        avant = self.lignes.get(cle, {}).get("verdict")
+        if avant != verdict:
+            (self.nouveaux_admis if verdict == "admis" else self.nouveaux_refuses).add(cle)
+
+    def site_de_confiance(self, nom: str) -> dict | None:
+        return self.sites_de_confiance.get(cle_employeur(nom))
 
     def chercher(self, nom: str) -> dict | None:
         return self.lignes.get(cle_employeur(nom))

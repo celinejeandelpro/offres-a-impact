@@ -218,3 +218,42 @@ def test_schemas_reprennent_les_listes_du_referentiel():
     extraction = schema_extraction(REF)
     assert extraction["properties"]["niveau"]["enum"] == REF["niveaux"]
     assert set(extraction["required"]) == set(extraction["properties"])
+
+
+def test_decision_de_refus_retire_les_fiches_deja_servies(tmp_path):
+    d = depot(tmp_path, [offre(1, "Asso Insertion")])
+    lancer(d, FauxClient({"Asso Insertion": ADMIS}))
+    assert len(fiches(d)) == 1
+    (d / "config").mkdir()
+    (d / "config" / "employeurs-decides.yml").write_text("refuses:\n  - Asso Insertion\n", encoding="utf-8")
+    bilan = lancer(d, FauxClient({}))
+    assert fiches(d) == [] and bilan["decisions_appliquees"]["fiches_retirees"] == 1
+
+
+def test_decision_d_admission_remet_les_offres_en_file(tmp_path):
+    d = depot(tmp_path, [offre(1, "Logiciels SA")])
+    assert lancer(d, FauxClient({"Logiciels SA": REFUSE}))["resultats"] == {"refuse": 1}
+    (d / "config").mkdir()
+    (d / "config" / "employeurs-decides.yml").write_text(
+        "admis:\n  - nom: Logiciels SA\n    secteur: climat-energie\n    type_structure: entreprise\n", encoding="utf-8")
+    bilan = lancer(d, FauxClient({}))
+    assert bilan["resultats"] == {"fiche": 1} and fiches(d)[0]["secteur"] == "climat-energie"
+
+
+def test_site_de_confiance_admet_et_nomme_l_employeur_final(tmp_path):
+    decisions = "sites_de_confiance:\n  - nom: Site Emploi\n    secteur: citoyennete-service-public\n    type_structure: etablissement-public-ou-collectivite\n"
+    d = depot(tmp_path, [offre(1, "Site Emploi"), offre(2, "Site Emploi")], decisions)
+    nomme = {**ADMIS, "est_cabinet": True, "employeur_final": "Asso Insertion"}
+    client = FauxClient({"Site Emploi": nomme})
+    assert lancer(d, client)["resultats"] == {"fiche": 2}
+    assert {f["employeur"] for f in fiches(d)} == {"Asso Insertion"}
+    anonyme = {**REFUSE, "est_cabinet": True, "employeur_final": None}
+    d2 = depot(tmp_path / "b", [offre(3, "Site Emploi")], decisions)
+    lancer(d2, FauxClient({"Site Emploi": anonyme}))
+    (fiche,) = fiches(d2)
+    assert fiche["employeur"] == "Site Emploi" and fiche["secteur"] == "citoyennete-service-public"
+
+
+def test_entreprise_en_service_public_refusee():
+    client = FauxClient({"Club": {**ADMIS, "secteur": "citoyennete-service-public", "type_structure": "entreprise"}})
+    assert controler_employeur(client, REF, offre(1, "Club"))["verdict"] == "refuse"

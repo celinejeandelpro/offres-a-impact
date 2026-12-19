@@ -6,6 +6,10 @@ import re
 from .lecture_referentiel import codes_secteurs
 
 MAX_CARACTERES_ANNONCE = 3500
+SITES_SPECIALISES = {
+    "jobs_makesense", "80000hours", "probablygood", "ea_opportunities", "aac", "hip", "idealist",
+    "orientation_durable", "apecita", "climatebase",
+}
 _SANS_NOM = re.compile(r"^(un|une|des|notre|nos|le client|client|confidentiel|anonyme)\b", re.IGNORECASE)
 
 
@@ -49,12 +53,22 @@ Règles :
   Un poste RSE dans une entreprise classique est « refuse ».
 - Un ministère, une collectivité, un établissement public ou une organisation internationale
   est « admis » dans le secteur citoyennete-service-public, sauf si un autre secteur le décrit
-  mieux (un hôpital public : sante-handicap-grand-age) et sauf activité de la liste « jamais admis ».
+  mieux (un hôpital public : sante-handicap-grand-age). Le service public culturel (musée,
+  bibliothèque publics) est admis. La défense et les armées sont « refuse ».
 - Une association ou une fondation est « admis » dans le secteur de son activité principale.
-- Une entreprise à but lucratif n'est « admis » que si son engagement est vérifiable : agrément
-  ESUS, société à mission ou B Corp cités dans l'annonce ou connus de toi de façon certaine, ou
-  statut d'intérêt général fixé par la loi. Sinon elle est « refuse », même si son activité
-  relève d'un secteur (clinique privée, laboratoire, soutien scolaire, services énergétiques).
+- Une organisation à but non lucratif étrangère (ONG, « nonprofit », « charity », institut de
+  recherche ou groupe de réflexion sans but lucratif) compte comme une association, même si tu
+  ne connais pas son statut juridique exact. Une offre venue d'un site spécialisé dans l'impact
+  rend ce statut probable ; il te reste à vérifier que son activité relève d'un secteur.
+- Une entreprise à but lucratif n'est « admis » que si DEUX conditions sont réunies : son
+  activité principale relève d'un secteur, ET son engagement est vérifiable (agrément ESUS,
+  société à mission ou B Corp CITÉS DANS L'ANNONCE, ou statut d'intérêt général fixé par la loi).
+  Un label que tu crois connaître mais que l'annonce ne cite pas ne suffit pas : « doute ».
+  Une société à mission dont l'activité ne relève d'aucun secteur (assurance, club automobile,
+  conseil généraliste) est « refuse ». Sans engagement vérifiable, l'entreprise est « refuse »,
+  même si son activité relève d'un secteur (clinique privée, laboratoire, soutien scolaire).
+- Le secteur citoyennete-service-public est réservé au service public et aux associations
+  d'engagement citoyen : jamais une entreprise.
 - « doute » si tu hésites réellement ou si l'annonce ne permet pas de savoir qui est l'employeur.
 - Si l'annonceur est un cabinet de recrutement, un cabinet de conseil ou un site d'emploi qui
   recrute pour un client, est_cabinet vaut true. Si le client est désigné par son NOM,
@@ -71,6 +85,8 @@ def message_controle(offre: dict) -> str:
     annonce = (offre.get("description") or "")[:MAX_CARACTERES_ANNONCE]
     return (
         f"Annonceur : {offre.get('recruiter') or 'non précisé'}\n"
+        f"Site d'origine : {offre.get('site') or 'non précisé'}"
+        f"{' (site spécialisé dans l’impact)' if offre.get('site') in SITES_SPECIALISES else ''}\n"
         f"Intitulé du poste : {offre.get('title') or ''}\n\n"
         f"Annonce :\n{annonce}"
     )
@@ -92,6 +108,8 @@ def controler_employeur(client, referentiel: dict, offre: dict) -> dict:
         or type_structure not in referentiel["types_structure"]
     ):
         verdict, motif = "doute", "Admis sans secteur ou type de structure valide"
+    if verdict == "admis" and type_structure == "entreprise" and secteur == "citoyennete-service-public":
+        verdict, motif = "refuse", "Entreprise classée en service public : hors secteur"
     final = reponse.get("employeur_final")
     if isinstance(final, str) and _SANS_NOM.match(final.strip()):
         final = None  # « un bailleur social », « notre client » : le client n'est pas nommé

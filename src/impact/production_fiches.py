@@ -24,7 +24,7 @@ from .extraction_fiche import extraire_fiche
 from .garde_fou_copie import champs_copies
 from .lecture_referentiel import lire_referentiel
 from .normalisation_fiche import normaliser_extraction
-from .registre_employeurs import RegistreEmployeurs
+from .registre_employeurs import RegistreEmployeurs, cle_employeur
 from .validation_fiche import valider_extraction
 
 REGLAGES_PAR_DEFAUT = {
@@ -70,6 +70,13 @@ def lire_traitees(chemin: Path) -> dict[str, str]:
         return {l["id"]: l["resultat"] for l in csv.DictReader(fichier)}
 
 
+def lire_dates_traitees(chemin: Path) -> dict[str, str]:
+    if not chemin.exists():
+        return {}
+    with open(chemin, encoding="utf-8", newline="") as fichier:
+        return {l["id"]: l["date"] for l in csv.DictReader(fichier)}
+
+
 def _texte(valeur) -> str:
     return valeur if isinstance(valeur, str) else ""
 
@@ -79,10 +86,21 @@ def juger_employeur(client, referentiel, registre, offre) -> tuple[dict | None, 
     annonceur = _texte(offre.get("recruiter")).strip()
     if not annonceur:
         return None, ""
+    site = registre.site_de_confiance(annonceur)
     connue = registre.chercher(annonceur)
-    if connue and connue["verdict"] != "cabinet":
+    if connue and connue["verdict"] != "cabinet" and not site:
         return connue, annonceur
     verdict = controler_employeur(client, referentiel, offre)
+    if site:
+        # Site d'emploi de confiance : l'offre est admise ; le contrôle ne sert qu'à nommer
+        # l'employeur final et à préciser son secteur.
+        admis = verdict["verdict"] == "admis"
+        ligne = {
+            "verdict": "admis",
+            "secteur": verdict["secteur"] if admis else site["secteur"],
+            "type_structure": verdict["type_structure"] if admis else site["type_structure"],
+        }
+        return ligne, verdict["employeur_final"] or annonceur
     if verdict["est_cabinet"]:
         registre.enregistrer(annonceur, "cabinet", "", "", "Cabinet : employeur final jugé par offre")
         final = verdict["employeur_final"]
@@ -158,6 +176,45 @@ def referentiel_champs_extraction() -> list[str]:
     ]
 
 
+def synchroniser_decisions(depot: Path, registre: RegistreEmployeurs, traitees: dict) -> dict:
+    """Applique aux données déjà produites les décisions de Céline qui changent un verdict.
+
+    Employeur nouvellement refusé : ses fiches sont retirées. Employeur nouvellement admis :
+    ses offres sont remises en file, ainsi que les offres en doute des cabinets, dont il peut
+    être le client final.
+    """
+    bilan = {"fiches_retirees": 0, "offres_remises_en_file": 0}
+    if registre.nouveaux_refuses:
+        for chemin in sorted((depot / "data" / "impact" / "fiches").glob("fiches_*.json")):
+            with open(chemin, encoding="utf-8") as fichier:
+                fiches = json.load(fichier)
+            gardees = [f for f in fiches if cle_employeur(f["employeur"]) not in registre.nouveaux_refuses]
+            for fiche in fiches:
+                if fiche not in gardees:
+                    traitees[fiche["id"]] = "refuse"
+            if len(gardees) != len(fiches):
+                bilan["fiches_retirees"] += len(fiches) - len(gardees)
+                with open(chemin, "w", encoding="utf-8") as fichier:
+                    json.dump(gardees, fichier, ensure_ascii=False, indent=1)
+    if registre.nouveaux_admis or registre.sites_de_confiance:
+        for offre in lire_offres(depot):
+            identifiant = identifiant_offre(offre)
+            if traitees.get(identifiant) not in {"doute", "refuse"}:
+                continue
+            annonceur = _texte(offre.get("recruiter"))
+            connue = registre.chercher(annonceur)
+            cabinet_en_doute = (
+                registre.nouveaux_admis and traitees[identifiant] == "doute"
+                and connue and connue["verdict"] == "cabinet"
+            )
+            if cle_employeur(annonceur) in registre.nouveaux_admis or cabinet_en_doute or (
+                registre.site_de_confiance(annonceur)
+            ):
+                del traitees[identifiant]
+                bilan["offres_remises_en_file"] += 1
+    return bilan
+
+
 def produire(depot: Path, client, referentiel: dict, reglages: dict, aujourd_hui: str) -> dict:
     dossier = depot / "data" / "impact"
     (dossier / "fiches").mkdir(parents=True, exist_ok=True)
@@ -166,6 +223,7 @@ def produire(depot: Path, client, referentiel: dict, reglages: dict, aujourd_hui
     )
     chemin_traitees = dossier / "offres_traitees.csv"
     traitees = lire_traitees(chemin_traitees)
+    synchro = synchroniser_decisions(depot, registre, traitees)
     a_traiter = [o for o in lire_offres(depot) if identifiant_offre(o) not in traitees]
 
     for cle in ("champs_corriges", "champs_invalides"):
@@ -204,18 +262,22 @@ def produire(depot: Path, client, referentiel: dict, reglages: dict, aujourd_hui
         with open(chemin_fiches, "w", encoding="utf-8") as fichier:
             json.dump(existantes + fiches, fichier, ensure_ascii=False, indent=1)
 
-    ecrire_entete = not chemin_traitees.exists()
-    with open(chemin_traitees, "a", encoding="utf-8", newline="") as fichier:
+    dates = lire_dates_traitees(chemin_traitees)
+    for ligne in nouvelles:
+        traitees[ligne["id"]] = ligne["resultat"]
+        dates[ligne["id"]] = ligne["date"]
+    with open(chemin_traitees, "w", encoding="utf-8", newline="") as fichier:
         ecrivain = csv.DictWriter(fichier, fieldnames=COLONNES_TRAITEES)
-        if ecrire_entete:
-            ecrivain.writeheader()
-        ecrivain.writerows(nouvelles)
+        ecrivain.writeheader()
+        for identifiant, resultat in traitees.items():
+            ecrivain.writerow({"id": identifiant, "date": dates.get(identifiant, aujourd_hui), "resultat": resultat})
 
     bilan = {
         "date": aujourd_hui,
         "offres_a_traiter": len(a_traiter),
         "resultats": dict(compteurs),
         "employeurs_en_doute": doutes,
+        "decisions_appliquees": synchro,
         "appels_claude": client.appels,
         "jetons_entree": client.jetons_entree,
         "jetons_sortie": client.jetons_sortie,
