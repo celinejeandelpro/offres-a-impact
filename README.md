@@ -25,7 +25,7 @@ Ce dépôt est public et ne contient que du code. Les mots-clés, le registre de
 | Remise d'aplomb | `src/impact/normalisation_fiche.py` | Ramène une valeur hors liste à « non-precise » sans rien inventer |
 | Publication | `src/impact/publication_fiches.py` | Prépare les fiches des 30 derniers jours et le référentiel pour le connecteur |
 
-Le programme lit `data/offres/` du dépôt privé et écrit dans son dossier `data/impact/` : `employeurs.csv`, `a-trancher.csv`, `fiches/fiches_AAAA-MM-JJ.json`, `offres_traitees.csv`, `bilan_dernier_passage.json`. Réglages facultatifs, dans le dépôt privé : `config/impact.yml` (modèle, plafond d'appels, niveaux servis) et `config/employeurs-decides.yml` (listes `admis`, `refuses` et `sites_de_confiance`). Une décision qui change un verdict est appliquée aux fiches déjà produites au passage suivant.
+Le programme lit les offres de la collecte publique (`data/impact/collecte/offres/` du dépôt privé) et écrit dans son dossier `data/impact/` : `employeurs.csv`, `a-trancher.csv`, `fiches/fiches_AAAA-MM-JJ.json`, `offres_traitees.csv`, `bilan_dernier_passage.json`. Réglages facultatifs, dans le dépôt privé : `config/impact.yml` (modèle, plafond d'appels, niveaux servis) et `config/employeurs-decides.yml` (listes `admis`, `refuses` et `sites_de_confiance`). Une décision qui change un verdict est appliquée aux fiches déjà produites au passage suivant.
 
 Le connecteur embarque ses données au déploiement : `connecteur/donnees/` ne contient ici que des exemples fictifs, remplacés par le flux de production. Aucune fiche réelle n'est enregistrée dans ce dépôt.
 
@@ -58,3 +58,15 @@ python -m pytest
 | `CLOUDFLARE_ACCOUNT_ID` | Compte Cloudflare cible |
 | `ANTHROPIC_API_KEY` | Contrôle des employeurs et production des fiches |
 | `DEPOT_PRIVE_TOKEN` | Lecture et écriture du dépôt privé `veille-offres-emploi` |
+
+## Collecte des offres
+
+Le flux « Collecte des offres » (`.github/workflows/collecte.yml`, code dans `src/veille/`) interroge les sites d'emploi cinq fois par jour : toutes les sources sauf LinkedIn le matin, puis LinkedIn en quatre lots. Périmètre : tous les postes de direction, France entière.
+
+- `config/mots-recherches.yml` : les mots-clés envoyés aux moteurs, qui servent aussi de filtre de titre.
+- `config/mots-exclus.yml` : le pré-tri sur l'intitulé (stage, alternance, junior, assistant). Aucune exclusion par métier.
+- `config/sources.yml` : les sources interrogées et leurs plafonds.
+
+Les offres collectées ne figurent jamais dans ce dépôt : elles sont écrites dans le dépôt privé, sous `data/impact/collecte/`. Les journaux des flux, publics, ne montrent que des compteurs. France Travail n'est interrogée que si les secrets `FT_CLIENT_ID` et `FT_CLIENT_SECRET` sont présents dans ce dépôt.
+
+Les tests de la collecte (`tests/collecte/`) qui rejouent des pages capturées ne tournent que si ces pages sont présentes ; elles ne sont pas publiées.

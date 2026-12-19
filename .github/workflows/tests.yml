@@ -23,7 +23,7 @@ jobs:
       - name: Tests du connecteur
         working-directory: connecteur
         run: node --test
-      - name: Tests de la chaîne des fiches
+      - name: Tests de la collecte et de la chaîne des fiches
         run: |
-          pip install -q -r requirements-dev.txt
+          pip install -q -r requirements-dev.txt -r requirements-collecte.txt
           python -m pytest -q

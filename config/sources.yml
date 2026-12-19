@@ -1,0 +1,75 @@
+# Sources interrogées et réglages de la collecte publique « Offres à impact » (lu par veille/lecture_config.py).
+# France entière, tous les postes de direction. Les plafonds d'Indeed et de LinkedIn sont relevés,
+# une recherche nationale ramenant plus de résultats qu'une recherche sur Paris.
+#
+# actif: false retire une source de la collecte sans toucher au code : elle n'est
+# plus appelée, ne figure plus au bilan et ne déclenche plus d'alerte.
+# La liste des sources et leur méthode sont décrites dans le README.
+
+sources:
+  indeed: {actif: true}
+  linkedin: {actif: true}
+  france_travail: {actif: true}
+  jobs_makesense: {actif: true}
+  orientation_durable: {actif: true}
+  wttj: {actif: true}
+  apecita: {actif: true}
+  idealist: {actif: true}
+  80000hours: {actif: true}
+  aac: {actif: true}
+  hellowork: {actif: true}
+  jobgether: {actif: true}
+  hip: {actif: true}
+  probablygood: {actif: true}
+  ea_opportunities: {actif: true}
+  4dayweek: {actif: true}
+  euremotejobs: {actif: true}
+
+# Alerte par e-mail (échec du lancement GitHub) : seulement si une panne dure
+# ou touche plusieurs sources ; sinon simple avertissement dans le résumé du run.
+alertes:
+  nb_sources_en_echec: 3      # au moins ce nombre de sources en échec sur le même run
+  panne_heures: 24            # ou une source sans succès depuis plus de ce nombre d'heures
+  blocage_part: 0.5           # ou plus de cette part des recherches d'une source bloquées sur le run (LinkedIn, code 429)
+  blocage_heures: 48          # source bloquée en partie : sa date n'avance pas, sauf si elle date de plus de ce nombre d'heures
+
+# Dates et fenêtres (jours, sauf mention contraire).
+collecte:
+  zone_nationale: true              # chaque source cherche sur la France entière
+  fenetre_dedoublonnage_jours: 30   # offres (intitulé, recruteur) déjà vues : non reproposées
+  chevauchement_heures: 1           # marge de rattrapage avec le dernier succès d'une source
+  fenetre_defaut_jours: 2           # fenêtre si l'état de la source est absent ou corrompu
+  max_description_caracteres: 10000  # longueur maximale d'une description enregistrée (le début du texte est gardé)
+
+# Indeed et LinkedIn (JobSpy) : zones de recherche.
+jobspy:
+  zone_paris: "France"              # zone du passage unique : la France entière
+  zone_teletravail: ""              # vide : pas de second passage (les offres en télétravail viennent avec le premier)
+  # LinkedIn refuse les requêtes trop rapprochées (code 429). Pour limiter ces blocages :
+  linkedin_pause_secondes: [1, 2]         # pause entre deux recherches LinkedIn (5-10 s testé le 02/12 : sans effet sur les blocages)
+  linkedin_attente_reprise_secondes: 60   # attente avant de relancer une fois une recherche bloquée
+  linkedin_budget_reprises_minutes: 10    # temps total d'attente consacré aux reprises sur un run (~40 % de reprises réussies)
+  linkedin_attente_fiche_secondes: [5, 10]  # attente avant de relancer une fois la page d'une offre refusée
+  linkedin_reprises_fiches_max: 30        # nombre maximal de pages d'offre relancées sur un run (au-delà : gardées sans description)
+
+# Plafonds de volume, source par source. Chaque fois qu'un plafond coupe une collecte,
+# le bilan du run l'indique (colonne « Plafond » ; fichier data/etat/bilan_dernier_passage.json).
+#   resultats_par_recherche : nombre maximal de résultats par mot-clé (Indeed, LinkedIn, API à moteur)
+#   max_pages               : nombre maximal de pages de liste lues (sources sans moteur de recherche)
+#   max_details             : nombre maximal de pages d'offre ouvertes pour lire la description
+# Valeurs initiales = celles qui étaient codées en dur. À ajuster d'après le bilan (voir README).
+plafonds:
+  indeed: {resultats_par_recherche: 40}
+  linkedin: {resultats_par_recherche: 50}
+  france_travail: {resultats_par_recherche: 50}
+  jobs_makesense: {resultats_par_recherche: 50}
+  wttj: {resultats_par_recherche: 50}
+  80000hours: {resultats_par_recherche: 50}
+  idealist: {resultats_par_recherche: 50}
+  hellowork: {max_details: 150}
+  jobgether: {max_pages: 10, max_details: 150}
+  aac: {max_pages: 3}
+  4dayweek: {max_pages: 10}
+  apecita: {max_pages: 15}
+  euremotejobs: {max_pages: 60}
+  probablygood: {max_pages: 10, resultats_par_page: 200}
