@@ -1,5 +1,5 @@
 {
-  "version": "0.1.0",
+  "version": "0.2.0",
   "secteurs": [
     {"code": "climat-energie", "famille": "Environnement", "libelle": "Climat et énergie", "precision": "énergies renouvelables, efficacité énergétique, captage du carbone, adaptation au changement climatique"},
     {"code": "biodiversite-nature-eau", "famille": "Environnement", "libelle": "Biodiversité, nature, eau et océans", "precision": "protection des milieux, gestion de l'eau, forêt, océans"},
@@ -23,18 +23,19 @@
   "types_admis": [
     "Structure de l'économie sociale et solidaire : association, fondation, coopérative, mutuelle, entreprise agréée ESUS.",
     "Service public ou d'utilité publique : État, collectivité, établissement public, organisation internationale.",
-    "Entreprise dont le produit ou le service principal relève d'un des secteurs.",
+    "Entreprise à but lucratif dont l'activité principale relève d'un des secteurs ET dont l'engagement est vérifiable : agrément ESUS, société à mission, certification B Corp, ou statut d'intérêt général fixé par la loi (entreprise sociale pour l'habitat, entreprise d'insertion).",
     "Partenaire de la transition : conseil, formation ou financement spécialisés (secteurs philanthropie-soutien, finance-responsable, conseil-transitions)."
   ],
   "non_servi": [
     "Entreprise classique en transition, y compris pour un poste de direction RSE.",
+    "Entreprise à but lucratif sans engagement vérifiable, même si son activité relève d'un des secteurs : santé privée, laboratoires et biotechnologies, soutien scolaire privé, services énergétiques.",
     "Culture, sport, tourisme.",
     "Consommation responsable : mode, cosmétique, produits de grande consommation, numérique responsable.",
     "Religion, anciens combattants, protection du consommateur, criminalité et sécurité.",
     "Recherche, science, technologie ou entrepreneuriat sans rattachement clair à l'un des secteurs."
   ],
   "types_structure": ["association", "fondation", "cooperative", "mutuelle", "entreprise", "etablissement-public-ou-collectivite", "organisation-internationale"],
-  "labels": ["b-corp", "societe-a-mission", "esus", "autre"],
+  "labels": ["b-corp", "societe-a-mission", "esus"],
   "tailles": ["moins-de-10", "10-a-49", "50-a-249", "250-a-999", "1000-et-plus", "non-precise"],
   "familles_poste": ["direction-generale", "direction-etablissement-ou-site", "operations-administration", "strategie-transformation", "finance", "ressources-humaines", "programmes-services", "plaidoyer-mobilisation", "partenariats-levee-de-fonds", "communication-marketing", "numerique-donnees", "environnement-rse", "recherche-expertise", "juridique", "autre"],
   "niveaux": ["direction", "management", "confirme", "junior", "stage-ou-alternance"],

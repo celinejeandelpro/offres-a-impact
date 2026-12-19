@@ -1,9 +1,27 @@
 """Contrôle de l'impact : classe un employeur selon la définition du référentiel."""
 from __future__ import annotations
 
+import re
+
 from .lecture_referentiel import codes_secteurs
 
 MAX_CARACTERES_ANNONCE = 3500
+_SANS_NOM = re.compile(r"^(un|une|des|notre|nos|le client|client|confidentiel|anonyme)\b", re.IGNORECASE)
+
+
+def schema_controle(referentiel: dict) -> dict:
+    return {
+        "type": "object",
+        "properties": {
+            "est_cabinet": {"type": "boolean"},
+            "employeur_final": {"type": ["string", "null"]},
+            "verdict": {"type": "string", "enum": ["admis", "refuse", "doute"]},
+            "secteur": {"type": ["string", "null"], "enum": codes_secteurs(referentiel) + [None]},
+            "type_structure": {"type": ["string", "null"], "enum": referentiel["types_structure"] + [None]},
+            "motif": {"type": "string", "description": "Une phrase, 200 caractères au plus."},
+        },
+        "required": ["est_cabinet", "employeur_final", "verdict", "secteur", "type_structure", "motif"],
+    }
 
 
 def consigne_controle(referentiel: dict) -> str:
@@ -12,10 +30,9 @@ def consigne_controle(referentiel: dict) -> str:
     )
     admis = "\n".join(f"- {t}" for t in referentiel["types_admis"])
     exclus = "\n".join(f"- {t}" for t in referentiel["non_servi"])
-    types = ", ".join(referentiel["types_structure"])
-    return f"""Tu contrôles si un employeur relève de l'emploi « à impact », selon une définition stricte.
+    return f"""Tu contrôles si un EMPLOYEUR relève de l'emploi « à impact », selon une définition stricte.
 
-Un employeur est ADMIS seulement si son activité PRINCIPALE relève d'un des secteurs ci-dessous
+Un employeur est « admis » seulement si son activité PRINCIPALE relève d'un des secteurs ci-dessous
 ET s'il est d'un type admis.
 
 Secteurs :
@@ -28,19 +45,26 @@ Jamais admis :
 {exclus}
 
 Règles :
-- Juge l'employeur, pas le poste. Un poste RSE dans une entreprise classique est refusé.
-- En cas d'hésitation réelle, ou si l'annonce ne permet pas de savoir, réponds « doute ».
-- Si l'annonceur est un cabinet de recrutement ou de conseil qui recrute pour un client,
-  mets est_cabinet à true. Si le client est nommé, mets son nom dans employeur_final et
-  juge CE client ; s'il n'est pas nommé, employeur_final vaut null et le verdict est « doute ».
+- Tu juges l'employeur, jamais le poste : le verdict doit valoir pour toutes ses offres.
+  Un poste RSE dans une entreprise classique est « refuse ».
+- Un ministère, une collectivité, un établissement public ou une organisation internationale
+  est « admis » dans le secteur citoyennete-service-public, sauf si un autre secteur le décrit
+  mieux (un hôpital public : sante-handicap-grand-age) et sauf activité de la liste « jamais admis ».
+- Une association ou une fondation est « admis » dans le secteur de son activité principale.
+- Une entreprise à but lucratif n'est « admis » que si son engagement est vérifiable : agrément
+  ESUS, société à mission ou B Corp cités dans l'annonce ou connus de toi de façon certaine, ou
+  statut d'intérêt général fixé par la loi. Sinon elle est « refuse », même si son activité
+  relève d'un secteur (clinique privée, laboratoire, soutien scolaire, services énergétiques).
+- « doute » si tu hésites réellement ou si l'annonce ne permet pas de savoir qui est l'employeur.
+- Si l'annonceur est un cabinet de recrutement, un cabinet de conseil ou un site d'emploi qui
+  recrute pour un client, est_cabinet vaut true. Si le client est désigné par son NOM,
+  employeur_final est ce nom et tu juges ce client. Un client décrit sans son nom
+  (« un bailleur social », « notre client ») n'est pas nommé : employeur_final vaut null
+  et le verdict est « doute ».
+- Si verdict vaut « admis », secteur et type_structure sont obligatoires ; sinon ils valent null.
 - N'invente rien : appuie-toi sur l'annonce et sur ce que tu sais de façon certaine de l'employeur.
 
-Réponds uniquement par un objet JSON :
-{{"est_cabinet": true|false, "employeur_final": "nom"|null,
-  "verdict": "admis"|"refuse"|"doute",
-  "secteur": un code de secteur ou null,
-  "type_structure": une valeur parmi [{types}] ou null,
-  "motif": "une phrase, 200 caractères au plus"}}"""
+Réponds avec l'outil « repondre »."""
 
 
 def message_controle(offre: dict) -> str:
@@ -54,7 +78,9 @@ def message_controle(offre: dict) -> str:
 
 def controler_employeur(client, referentiel: dict, offre: dict) -> dict:
     """Renvoie un verdict normalisé ; toute réponse hors référentiel devient un doute."""
-    reponse = client.demander_json(consigne_controle(referentiel), message_controle(offre), 400)
+    reponse = client.demander_json(
+        consigne_controle(referentiel), message_controle(offre), 700, schema_controle(referentiel)
+    )
     verdict = reponse.get("verdict")
     secteur = reponse.get("secteur")
     type_structure = reponse.get("type_structure")
@@ -67,6 +93,8 @@ def controler_employeur(client, referentiel: dict, offre: dict) -> dict:
     ):
         verdict, motif = "doute", "Admis sans secteur ou type de structure valide"
     final = reponse.get("employeur_final")
+    if isinstance(final, str) and _SANS_NOM.match(final.strip()):
+        final = None  # « un bailleur social », « notre client » : le client n'est pas nommé
     est_cabinet = bool(reponse.get("est_cabinet"))
     if est_cabinet and not (isinstance(final, str) and final.strip()):
         verdict, final = "doute", None

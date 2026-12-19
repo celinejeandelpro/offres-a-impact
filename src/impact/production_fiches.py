@@ -23,6 +23,7 @@ from .controle_employeur import controler_employeur
 from .extraction_fiche import extraire_fiche
 from .garde_fou_copie import champs_copies
 from .lecture_referentiel import lire_referentiel
+from .normalisation_fiche import normaliser_extraction
 from .registre_employeurs import RegistreEmployeurs
 from .validation_fiche import valider_extraction
 
@@ -112,10 +113,14 @@ def construire_fiche(offre, extrait, ligne, employeur, version) -> dict:
         "type_structure": ligne["type_structure"],
     }
     fiche.update(extrait)
+    if fiche.get("secteur_secondaire") == fiche["secteur"]:
+        fiche["secteur_secondaire"] = None
     return fiche
 
 
 MIN_CARACTERES_ANNONCE = 200
+# Noms de champs seulement, jamais de contenu : ce diagnostic part dans un journal public.
+DIAGNOSTIC = {"champs_corriges": Counter(), "champs_invalides": Counter(), "reponses_illisibles": 0}
 
 
 def traiter_offre(client, referentiel, registre, reglages, offre) -> tuple[str, dict | None]:
@@ -126,8 +131,13 @@ def traiter_offre(client, referentiel, registre, reglages, offre) -> tuple[str, 
         return "doute", None
     if ligne["verdict"] != "admis":
         return "refuse", None
-    extrait = extraire_fiche(client, referentiel, offre, employeur)
-    if valider_extraction(extrait, referentiel):
+    extrait, corriges = normaliser_extraction(
+        extraire_fiche(client, referentiel, offre, employeur), referentiel
+    )
+    DIAGNOSTIC["champs_corriges"].update(corriges)
+    invalides = valider_extraction(extrait, referentiel)
+    if invalides:
+        DIAGNOSTIC["champs_invalides"].update(invalides)
         return "invalide", None
     if extrait["niveau"] not in reglages["niveaux_servis"]:
         return "hors-niveau", None
@@ -158,17 +168,25 @@ def produire(depot: Path, client, referentiel: dict, reglages: dict, aujourd_hui
     traitees = lire_traitees(chemin_traitees)
     a_traiter = [o for o in lire_offres(depot) if identifiant_offre(o) not in traitees]
 
+    for cle in ("champs_corriges", "champs_invalides"):
+        DIAGNOSTIC[cle].clear()
+    DIAGNOSTIC["reponses_illisibles"] = 0
     compteurs: Counter = Counter()
     fiches: list[dict] = []
     nouvelles: list[dict] = []
+    ignorees = 0
     for offre in a_traiter:
         try:
             resultat, fiche = traiter_offre(client, referentiel, registre, reglages, offre)
         except PlafondAtteint:
-            compteurs["reportees"] = len(a_traiter) - len(nouvelles)
+            compteurs["reportees"] = len(a_traiter) - len(nouvelles) - ignorees
             break
         except ReponseIllisible:
-            resultat, fiche = "invalide", None
+            # Panne de lecture, pas un jugement : l'offre n'est pas marquée, elle sera reprise.
+            DIAGNOSTIC["reponses_illisibles"] += 1
+            compteurs["illisible"] += 1
+            ignorees += 1
+            continue
         compteurs[resultat] += 1
         nouvelles.append({"id": identifiant_offre(offre), "date": aujourd_hui, "resultat": resultat})
         if fiche:
@@ -201,7 +219,12 @@ def produire(depot: Path, client, referentiel: dict, reglages: dict, aujourd_hui
         "appels_claude": client.appels,
         "jetons_entree": client.jetons_entree,
         "jetons_sortie": client.jetons_sortie,
+        "jetons_lus_en_cache": getattr(client, "jetons_cache", 0),
         "modele": reglages["modele"],
+        "champs_corriges": dict(DIAGNOSTIC["champs_corriges"]),
+        "champs_invalides": dict(DIAGNOSTIC["champs_invalides"]),
+        "reponses_illisibles": DIAGNOSTIC["reponses_illisibles"],
+        "fins_de_reponse": dict(getattr(client, "fins", {})),
     }
     with open(dossier / "bilan_dernier_passage.json", "w", encoding="utf-8") as fichier:
         json.dump(bilan, fichier, ensure_ascii=False, indent=1)
